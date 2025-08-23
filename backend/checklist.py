@@ -26,10 +26,8 @@ if not GEMINI_API_KEY:
 # Configure Gemini
 genai.configure(api_key=GEMINI_API_KEY)
 
-# List available models to debug
-print("Available Gemini Models:")
-for m in genai.list_models():
-    print(m.name)
+# Model list available if needed for debugging
+# for m in genai.list_models(): print(m.name)
 
 class ChecklistGenerator:
     """Generates meeting checklists using Gemini API."""
