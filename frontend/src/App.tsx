@@ -5,7 +5,8 @@ import { CalendarView } from '@/components/CalendarView';
 import { DayView } from '@/components/DayView';
 import { EventDetailPopover } from '@/components/EventDetailPopover';
 import { CalendarSync } from '@/components/CalendarSync';
-import type { CalendarEvent, FamilyMember, ViewMode, AnimationDirection } from '@/types';
+import { UserProvider } from '@/contexts/UserContext';
+import type { CalendarEvent, ViewMode, AnimationDirection } from '@/types';
 import { FAMILY_MEMBERS, INITIAL_EVENTS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '@/constants';
 
 const App: React.FC = () => {
@@ -96,7 +97,8 @@ const App: React.FC = () => {
   }, [selectedMemberIds]);
 
   return (
-    <div className="flex h-full w-full bg-white rounded-2xl shadow-xl shadow-black/15 overflow-hidden border border-slate-200/80 antialiased">
+    <UserProvider>
+      <div className="flex h-full w-full bg-white rounded-2xl shadow-xl shadow-black/15 overflow-hidden border border-slate-200/80 antialiased">
       <Sidebar 
         width={sidebarWidth}
         familyMembers={FAMILY_MEMBERS} 
@@ -168,7 +170,8 @@ const App: React.FC = () => {
         onClose={() => setIsCalendarSyncOpen(false)}
         onEventsImported={handleImportEvents}
       />
-    </div>
+      </div>
+    </UserProvider>
   );
 };
 

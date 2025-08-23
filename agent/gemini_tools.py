@@ -1,6 +1,6 @@
 """Gemini-powered tools for intelligent coordination"""
 
-from crewai_tools import BaseTool
+from crewai.tools import BaseTool
 from langchain_google_genai import ChatGoogleGenerativeAI
 from typing import Dict, List, Any, Optional
 from datetime import datetime, timedelta
@@ -259,7 +259,7 @@ class GeminiConflictResolver(BaseTool):
         
         return resolution
 
-class GeminiPreferenceL earner(BaseTool):
+class GeminiPreferenceLearner(BaseTool):
     """Learn and adapt to family patterns over time"""
     name: str = "Preference Learner"
     description: str = "Analyze patterns and learn family preferences"

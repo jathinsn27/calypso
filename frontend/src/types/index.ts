@@ -5,6 +5,9 @@ export interface FamilyMember {
   name: string;
   avatarUrl: string;
   color: 'violet' | 'sky' | 'green' | 'amber';
+  role?: 'parent' | 'child';
+  age?: number;
+  emoji?: string;
 }
 
 export interface CalendarEvent {

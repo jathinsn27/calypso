@@ -45,17 +45,31 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
       {familyMembers.map(member => {
         const isSelected = selectedMemberIds.includes(member.id);
         return (
-          <button key={member.id} onClick={() => onMemberToggle(member.id)} title={member.name}>
-            <img
-              src={member.avatarUrl}
-              alt={member.name}
-              className={`w-12 h-12 rounded-full border-2 transition-all duration-200 object-cover shadow-md ${
-                isSelected 
-                  ? 'border-violet-400 opacity-100 ring-2 ring-violet-400/30' 
-                  : 'border-transparent opacity-60 hover:opacity-100 hover:border-slate-500'
-              }`}
-            />
-          </button>
+          <div key={member.id} className="flex flex-col items-center group">
+            <button 
+              onClick={() => onMemberToggle(member.id)} 
+              title={`${member.name} (${member.age ? `${member.age} years old` : member.role})`}
+              className="relative"
+            >
+              <img
+                src={member.avatarUrl}
+                alt={member.name}
+                className={`w-12 h-12 rounded-full border-2 transition-all duration-200 object-cover shadow-md ${
+                  isSelected 
+                    ? 'border-violet-400 opacity-100 ring-2 ring-violet-400/30' 
+                    : 'border-transparent opacity-60 hover:opacity-100 hover:border-slate-500'
+                }`}
+              />
+              {member.emoji && (
+                <div className="absolute -bottom-1 -right-1 text-xs bg-white rounded-full w-5 h-5 flex items-center justify-center shadow-sm border border-slate-200">
+                  {member.emoji}
+                </div>
+              )}
+            </button>
+            <div className="text-xs text-slate-400 mt-1 text-center opacity-0 group-hover:opacity-100 transition-opacity">
+              {member.name.split(' ')[0]}
+            </div>
+          </div>
         )
       })}
       {isCollapsed && onToggleSidebar && (
@@ -162,7 +176,7 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-violet-400" />
-            <span>Calypso Assistant</span>
+            <span>Family Helper</span>
           </h2>
           <div className="flex items-center gap-1">
             <button
@@ -187,13 +201,17 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
       <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-thin">
         {messages.length === 0 && !isLoading && (
           <div className="text-center text-slate-400 text-sm mt-8 space-y-3">
-            <p className="font-semibold text-base mb-2">Welcome to your AI assistant!</p>
-            <p>Try asking things like:</p>
+            <div className="text-2xl mb-3">👨‍👩‍👧‍👦</div>
+            <p className="font-semibold text-base mb-2">Hi Johnson Family!</p>
+            <p className="text-xs">I'm here to help coordinate your family activities. Try asking:</p>
             <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"Who can pick up Max tomorrow at 3pm?"</p>
+              <p className="text-slate-300 italic">"Who can pick up Alex from soccer practice?"</p>
             </div>
             <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"Generate a checklist for team standup"</p>
+              <p className="text-slate-300 italic">"Plan our family movie night"</p>
+            </div>
+            <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
+              <p className="text-slate-300 italic">"What's everyone doing this weekend?"</p>
             </div>
           </div>
         )}
