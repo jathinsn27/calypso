@@ -27,20 +27,20 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
   const isAllSelected = selectedMemberIds.length === familyMembers.length;
 
   return (
-    <div className="w-20 bg-[#111112] h-full flex flex-col items-center py-4 space-y-2 border-r border-slate-800 flex-shrink-0">
+    <div className="w-20 bg-gray-100/60 h-full flex flex-col items-center py-3 space-y-2 border-r border-gray-200/40 flex-shrink-0">
       <button
         onClick={() => onMemberToggle('all')}
         title={isAllSelected ? "Deselect All" : "Select All"}
         className={`w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 border-2 ${
           isAllSelected 
-            ? 'bg-violet-500 border-violet-400' 
-            : 'bg-slate-700 border-transparent hover:bg-slate-600'
+            ? 'bg-gray-900 border-gray-700' 
+            : 'bg-white border-gray-200/60 hover:bg-gray-50/80 hover:border-gray-200'
         }`}
       >
-        <UsersIcon className={`w-6 h-6 ${isAllSelected ? 'text-white' : 'text-slate-300'}`} />
+        <UsersIcon className={`w-6 h-6 ${isAllSelected ? 'text-white' : 'text-gray-600'}`} />
       </button>
       <div className="w-full px-4">
-        <hr className="border-t border-slate-700 my-2"/>
+        <hr className="border-t border-gray-200/60 my-2"/>
       </div>
       {familyMembers.map(member => {
         const isSelected = selectedMemberIds.includes(member.id);
@@ -54,10 +54,10 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
               <img
                 src={member.avatarUrl}
                 alt={member.name}
-                className={`w-12 h-12 rounded-full border-2 transition-all duration-200 object-cover shadow-md ${
+                className={`w-12 h-12 rounded-full border-2 transition-all duration-200 object-cover shadow-sm ${
                   isSelected 
-                    ? 'border-violet-400 opacity-100 ring-2 ring-violet-400/30' 
-                    : 'border-transparent opacity-60 hover:opacity-100 hover:border-slate-500'
+                    ? 'border-gray-600 opacity-100 ring-2 ring-gray-300/40' 
+                    : 'border-transparent opacity-70 hover:opacity-100 hover:border-gray-300'
                 }`}
               />
               {member.emoji && (
@@ -66,7 +66,7 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
                 </div>
               )}
             </button>
-            <div className="text-xs text-slate-400 mt-1 text-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="text-xs text-gray-500 mt-1 text-center opacity-0 group-hover:opacity-100 transition-opacity">
               {member.name.split(' ')[0]}
             </div>
           </div>
@@ -74,13 +74,13 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
       })}
       {isCollapsed && onToggleSidebar && (
         <div className="w-full px-4 mt-4">
-          <hr className="border-t border-slate-700 my-2"/>
+          <hr className="border-t border-gray-200/60 my-2"/>
           <button
             onClick={onToggleSidebar}
-            className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 bg-slate-700 border-2 border-transparent hover:bg-slate-600"
+            className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 bg-white border border-gray-200/60 hover:bg-gray-50/80 hover:border-gray-300"
             title="Show chat"
           >
-            <ChevronRightIcon className="w-6 h-6 text-slate-300" />
+            <ChevronRightIcon className="w-6 h-6 text-gray-600" />
           </button>
         </div>
       )}
@@ -171,17 +171,17 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
   };
     
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#1C1C1E] text-slate-300">
-      <div className="p-4 border-b border-slate-800">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <SparklesIcon className="w-5 h-5 text-violet-400" />
-            <span>Family Helper</span>
+    <div className="flex-1 flex flex-col h-full bg-gray-50/60 text-gray-700">
+      <div className="px-5 py-4.5 border-b border-gray-200/40">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-lg-precise font-semibold text-gray-900 flex items-baseline gap-3">
+            <SparklesIcon className="w-5 h-5 text-gray-900 flex-shrink-0 relative top-0.5" />
+            <span className="leading-none">Family Helper</span>
           </h2>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setIsChecklistPanelOpen(true)}
-              className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
+              className="p-2 text-gray-500 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
               title="Generate Checklist"
             >
               <ChecklistIcon className="w-5 h-5" />
@@ -189,7 +189,7 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             {onToggleSidebar && (
               <button
                 onClick={onToggleSidebar}
-                className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
+                className="p-2 text-gray-500 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
                 title="Hide sidebar"
               >
                 <ChevronLeftIcon className="w-5 h-5" />
@@ -198,38 +198,38 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
           </div>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto px-5 py-5 space-y-6 scrollbar-thin">
         {messages.length === 0 && !isLoading && (
-          <div className="text-center text-slate-400 text-sm mt-8 space-y-3">
-            <div className="text-2xl mb-3">👨‍👩‍👧‍👦</div>
-            <p className="font-semibold text-base mb-2">Hi Johnson Family!</p>
-            <p className="text-xs">I'm here to help coordinate your family activities. Try asking:</p>
-            <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"Who can pick up Alex from soccer practice?"</p>
+          <div className="text-center text-gray-600 text-sm space-y-4 pt-1">
+            <div className="text-2xl mb-4">👨‍👩‍👧‍👦</div>
+            <p className="font-semibold text-base-precise text-gray-900 mb-3 leading-none">Hi Johnson Family!</p>
+            <p className="text-sm-precise text-gray-600 mb-4">I'm here to help coordinate your family activities. Try asking:</p>
+            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
+              <p className="text-sm-precise text-gray-700 italic">"Who can pick up Alex from soccer practice?"</p>
             </div>
-            <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"Plan our family movie night"</p>
+            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
+              <p className="text-sm-precise text-gray-700 italic">"Plan our family movie night"</p>
             </div>
-            <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"What's everyone doing this weekend?"</p>
+            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
+              <p className="text-sm-precise text-gray-700 italic">"What's everyone doing this weekend?"</p>
             </div>
           </div>
         )}
         {messages.map(msg => (
           <div key={msg.id} className={`flex items-start gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'assistant' && (
-              <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0 border border-slate-600">
-                <SparklesIcon className="w-5 h-5 text-violet-400" />
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 border border-gray-200/40">
+                <SparklesIcon className="w-5 h-5 text-gray-900" />
               </div>
             )}
             <div className={`max-w-xs p-3 rounded-2xl ${
               msg.role === 'user' 
-                ? 'bg-violet-600 text-white rounded-br-none' 
-                : 'bg-slate-800 text-slate-300 rounded-bl-none'
+                ? 'bg-gray-900 text-white rounded-br-none' 
+                : 'bg-white text-gray-700 rounded-bl-none border border-gray-200/40'
             }`}>
-              <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
+              <p className="whitespace-pre-wrap text-sm-precise">{msg.content}</p>
               {msg.result?.assignedPerson && msg.result.startTime && msg.result.endTime && (
-                <div className="mt-2 pt-2 border-t border-slate-700 text-xs space-y-0.5 text-slate-400">
+                <div className="mt-2 pt-2 border-t border-gray-200/40 text-xs space-y-0.5 text-gray-500">
                   <p><strong>Task:</strong> {msg.result.taskTitle}</p>
                   <p><strong>For:</strong> {msg.result.assignedPerson}</p>
                 </div>
@@ -239,21 +239,21 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
         ))}
         {isLoading && (
           <div className="flex items-start gap-3 justify-start">
-            <div className="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center flex-shrink-0 border border-slate-600">
-              <SparklesIcon className="w-5 h-5 text-violet-400" />
+            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 border border-gray-200/40">
+              <SparklesIcon className="w-5 h-5 text-gray-900" />
             </div>
-            <div className="max-w-xs p-3 rounded-2xl bg-slate-800 text-slate-300 rounded-bl-none">
+            <div className="max-w-xs p-3 rounded-2xl bg-white text-gray-700 rounded-bl-none border border-gray-200/40">
               <div className="flex items-center space-x-2">
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-pulse [animation-delay:-0.3s]"></div>
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-pulse [animation-delay:-0.15s]"></div>
-                <div className="w-2 h-2 bg-slate-400 rounded-full animate-pulse"></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.3s]"></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse [animation-delay:-0.15s]"></div>
+                <div className="w-2 h-2 bg-gray-400 rounded-full animate-pulse"></div>
               </div>
             </div>
           </div>
         )}
         <div ref={chatEndRef} />
       </div>
-      <div className="p-4 bg-[#1C1C1E] border-t border-slate-800">
+      <div className="p-5 bg-gray-50/60 border-t border-gray-200/40">
         <form onSubmit={handleSubmit} className="relative">
           <textarea
             value={prompt}
@@ -265,14 +265,14 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
               }
             }}
             placeholder="Ask Calypso..."
-            className="w-full bg-slate-800 border border-slate-700 rounded-xl py-3 pl-4 pr-14 text-sm text-slate-300 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 resize-none"
+            className="w-full bg-white border border-gray-200/40 rounded-lg py-3 pl-4 pr-14 text-sm-precise text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400 focus:border-gray-400 resize-none transition-colors"
             rows={2}
             disabled={isLoading}
           />
           <div className="absolute right-3 top-3 flex items-center">
             <button 
               type="submit" 
-              className="p-2 rounded-lg bg-violet-600 text-white hover:bg-violet-500 disabled:bg-slate-600 transition-colors" 
+              className="p-2 rounded-lg bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-300 disabled:text-gray-500 transition-colors" 
               disabled={!prompt.trim() || isLoading}
             >
               <SendIcon className="w-5 h-5" />

@@ -98,7 +98,7 @@ const App: React.FC = () => {
 
   return (
     <UserProvider>
-      <div className="flex h-full w-full bg-white rounded-2xl shadow-xl shadow-black/15 overflow-hidden border border-slate-200/80 antialiased">
+      <div className="flex h-full w-full bg-white rounded-xl shadow-sm border border-gray-200/40 overflow-hidden antialiased">
       <Sidebar 
         width={sidebarWidth}
         familyMembers={FAMILY_MEMBERS} 
@@ -116,12 +116,12 @@ const App: React.FC = () => {
           onMouseDown={startResizing}
           title="Resize sidebar"
         >
-          <div className="w-px h-full mx-auto bg-transparent group-hover:bg-slate-300 transition-colors duration-200" />
+          <div className="w-px h-full mx-auto bg-transparent group-hover:bg-gray-300 transition-colors duration-200" />
         </div>
       )}
       <main 
         ref={mainContentRef} 
-        className="flex-1 flex flex-col p-6 bg-zinc-50 overflow-hidden relative" 
+        className="flex-1 flex flex-col p-6 bg-white overflow-hidden relative" 
         onClick={() => setSelectedEvent(null)}
       >
         <div className="flex-shrink-0">
@@ -136,7 +136,7 @@ const App: React.FC = () => {
             onToggleSidebar={toggleSidebar}
           />
         </div>
-        <div className="flex-grow mt-4 relative bg-white rounded-xl border border-slate-200/80">
+        <div className="flex-grow mt-4 relative bg-white rounded-xl border border-gray-200/40">
           {viewMode === 'week' ? (
             <CalendarView
               currentDate={currentDate}
