@@ -1,12 +1,17 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { Header } from '@/components/Header';
 import { CalendarView } from '@/components/CalendarView';
 import { DayView } from '@/components/DayView';
 import { EventDetailPopover } from '@/components/EventDetailPopover';
 import { CalendarSync } from '@/components/CalendarSync';
+import FamilySetupWizard from '@/components/FamilySetupWizard';
+import FamilyManagement from '@/components/FamilyManagement';
+import CoordinationPanel from '@/components/CoordinationPanel';
+import EnhancedAIChat from '@/components/EnhancedAIChat';
 import type { CalendarEvent, FamilyMember, ViewMode, AnimationDirection } from '@/types';
 import { FAMILY_MEMBERS, INITIAL_EVENTS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '@/constants';
+import { setupFamily, getFamilyEvents, getFamilyTodayEvents } from '@/services/api';
 
 const App: React.FC = () => {
   // Initialize to Saturday Aug 23, 2025 at midnight for consistent date comparisons
@@ -17,11 +22,17 @@ const App: React.FC = () => {
   });
   const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_EVENTS);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>(() => FAMILY_MEMBERS.map(m => m.id));
-  const [viewMode, setViewMode] = useState<ViewMode>('week');
+  const [viewMode, setViewMode] = useState<ViewMode>('coordination');
   const [animationDirection, setAnimationDirection] = useState<AnimationDirection>('left');
   
   const [selectedEvent, setSelectedEvent] = useState<{event: CalendarEvent, target: HTMLElement} | null>(null);
   const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
+  
+  // Family management state
+  const [currentFamily, setCurrentFamily] = useState<any>(null);
+  const [showFamilySetup, setShowFamilySetup] = useState(false);
+  const [showCoordination, setShowCoordination] = useState(false);
+  const [showAIChat, setShowAIChat] = useState(false);
   
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -62,6 +73,73 @@ const App: React.FC = () => {
   const handleImportEvents = (importedEvents: CalendarEvent[]) => {
     setEvents(prev => [...prev, ...importedEvents]);
   };
+
+  const handleFamilySetup = async (familyData: any) => {
+    try {
+      const response = await setupFamily(familyData);
+      setCurrentFamily({ ...familyData, family_id: response.family_id });
+      setShowFamilySetup(false);
+      
+      // Load family events after setup
+      loadFamilyEvents(response.family_id);
+    } catch (error) {
+      console.error('Failed to setup family:', error);
+    }
+  };
+
+  const loadFamilyEvents = async (familyId: string) => {
+    try {
+      const familyEvents = await getFamilyEvents(familyId);
+      if (familyEvents.events_by_member) {
+        // Convert family events to CalendarEvent format
+        const convertedEvents: CalendarEvent[] = [];
+        Object.entries(familyEvents.events_by_member).forEach(([member, memberEvents]: [string, any]) => {
+          (memberEvents as any[]).forEach(event => {
+            convertedEvents.push({
+              id: event.id,
+              title: event.summary,
+              start: new Date(event.start.dateTime),
+              end: new Date(event.end.dateTime),
+              ownerId: member.toLowerCase(),
+              color: '#3b82f6', // Default blue
+              type: event.event_type as any
+            });
+          });
+        });
+        setEvents(prev => [...prev, ...convertedEvents]);
+      }
+    } catch (error) {
+      console.error('Failed to load family events:', error);
+    }
+  };
+
+  // Load demo family on startup
+  useEffect(() => {
+    // Set up demo family automatically
+    const demoFamily = {
+      family_id: 'demo-family',
+      family_name: 'Demo Family',
+      parents: [
+        {
+          name: 'Sarah',
+          work_schedule: '9-5_weekdays',
+          pickup_preference: 'after_work',
+          work_location: 'Downtown Office'
+        },
+        {
+          name: 'John',
+          work_schedule: 'flexible',
+          pickup_preference: 'anytime',
+          work_location: 'Home Office'
+        }
+      ],
+      children: [
+        { name: 'Max', age: 8 },
+        { name: 'Emma', age: 10 }
+      ]
+    };
+    setCurrentFamily(demoFamily);
+  }, []);
 
   const handleMemberToggle = (memberId: string | 'all') => {
     if (memberId === 'all') {
@@ -134,22 +212,65 @@ const App: React.FC = () => {
             onToggleSidebar={toggleSidebar}
           />
         </div>
-        <div className="flex-grow mt-4 relative bg-white rounded-xl border border-slate-200/80">
-          {viewMode === 'week' ? (
-            <CalendarView
-              currentDate={currentDate}
-              events={filteredEvents}
-              familyMembers={FAMILY_MEMBERS}
-              animationDirection={animationDirection}
-              onSelectEvent={(event, target) => setSelectedEvent({ event, target })}
-            />
+        <div className="flex-grow mt-4 space-y-4">
+          {viewMode === 'coordination' ? (
+            /* Coordination Mode - Family Management and Coordination Features */
+            <>
+              {/* Family Management Panel */}
+              <div className="bg-white rounded-xl border border-slate-200/80">
+                <FamilyManagement
+                  currentFamily={currentFamily}
+                  onFamilyChange={setCurrentFamily}
+                  onShowSetupWizard={() => setShowFamilySetup(true)}
+                />
+              </div>
+
+              {/* Coordination Panels */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Coordination Panel */}
+                <div className="bg-white rounded-xl border border-slate-200/80">
+                  {currentFamily ? (
+                    <CoordinationPanel familyId={currentFamily.family_id} />
+                  ) : (
+                    <div className="p-6 text-center text-gray-500">
+                      <p>Set up your family profile to enable coordination features</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* AI Chat Panel */}
+                <div className="bg-white rounded-xl border border-slate-200/80">
+                  <EnhancedAIChat
+                    currentFamily={currentFamily}
+                    calendars={events}
+                    onTaskAssignment={(assignment) => {
+                      console.log('Task assigned:', assignment);
+                      // Handle task assignment feedback
+                    }}
+                  />
+                </div>
+              </div>
+            </>
           ) : (
-            <DayView
-              currentDate={currentDate}
-              events={filteredEvents}
-              familyMembers={visibleFamilyMembers}
-              onSelectEvent={(event, target) => setSelectedEvent({ event, target })}
-            />
+            /* Calendar Mode - Week and Day Views */
+            <div className="bg-white rounded-xl border border-slate-200/80">
+              {viewMode === 'week' ? (
+                <CalendarView
+                  currentDate={currentDate}
+                  events={filteredEvents}
+                  familyMembers={FAMILY_MEMBERS}
+                  animationDirection={animationDirection}
+                  onSelectEvent={(event, target) => setSelectedEvent({ event, target })}
+                />
+              ) : (
+                <DayView
+                  currentDate={currentDate}
+                  events={filteredEvents}
+                  familyMembers={visibleFamilyMembers}
+                  onSelectEvent={(event, target) => setSelectedEvent({ event, target })}
+                />
+              )}
+            </div>
           )}
         </div>
 
@@ -168,6 +289,14 @@ const App: React.FC = () => {
         onClose={() => setIsCalendarSyncOpen(false)}
         onEventsImported={handleImportEvents}
       />
+
+      {/* Family Setup Wizard */}
+      {showFamilySetup && (
+        <FamilySetupWizard
+          onComplete={handleFamilySetup}
+          onClose={() => setShowFamilySetup(false)}
+        />
+      )}
     </div>
   );
 };

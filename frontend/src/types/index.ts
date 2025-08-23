@@ -115,5 +115,5 @@ export interface ThemeConfig {
 }
 
 // View mode types
-export type ViewMode = 'week' | 'day';
+export type ViewMode = 'week' | 'day' | 'coordination';
 export type AnimationDirection = 'left' | 'right';

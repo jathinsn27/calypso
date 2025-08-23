@@ -1,0 +1,50 @@
+[
+  {
+    "test": "API Health Check",
+    "passed": true,
+    "details": "Status: 200, Response: {'status': 'healthy', 'timestamp': '2025-08-23T12:26:47.425563', 'version': '1.0.0-integrated', 'components': {'api_server': 'online', 'configuration': 'loaded', 'ai_gemini': 'available', 'google_services': 'available', 'database': 'available'}}",
+    "timestamp": "2025-08-23T12:26:47.426151"
+  },
+  {
+    "test": "Family Setup",
+    "passed": true,
+    "details": "Family created with ID: d719c64a-6168-4c13-82fb-ba93d7e6b8d8",
+    "timestamp": "2025-08-23T12:26:47.427014"
+  },
+  {
+    "test": "Family Events Retrieval",
+    "passed": true,
+    "details": "Retrieved 24 events for family",
+    "timestamp": "2025-08-23T12:26:47.428424"
+  },
+  {
+    "test": "AI Coordination Suggestion",
+    "passed": true,
+    "details": "AI suggested: None (confidence: 0.88)",
+    "timestamp": "2025-08-23T12:26:47.429103"
+  },
+  {
+    "test": "AI Task Assignment",
+    "passed": true,
+    "details": "Task assigned to: Sarah (confidence: 0.85)",
+    "timestamp": "2025-08-23T12:26:47.429728"
+  },
+  {
+    "test": "AI Checklist Generation",
+    "passed": true,
+    "details": "Generated checklist with 0 categories, 0 items",
+    "timestamp": "2025-08-23T12:26:48.794483"
+  },
+  {
+    "test": "Agent Scenario Execution",
+    "passed": true,
+    "details": "Scenario recommended: None (confidence: 0.00)",
+    "timestamp": "2025-08-23T12:26:48.795442"
+  },
+  {
+    "test": "Calendar Integration",
+    "passed": true,
+    "details": "Retrieved 4 calendar events",
+    "timestamp": "2025-08-23T12:26:48.796072"
+  }
+]

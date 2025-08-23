@@ -89,4 +89,90 @@ export const refreshAuth = async () => {
   return response.data;
 };
 
+// Family Management API
+export const setupFamily = async (familyData: {
+  family_name: string;
+  parents: Array<{
+    name: string;
+    work_schedule: string;
+    pickup_preference: string;
+    work_location: string;
+  }>;
+  children: Array<{
+    name: string;
+    age: number;
+    school?: string;
+    grade?: string;
+  }>;
+}) => {
+  const response = await api.post('/family/setup', familyData);
+  return response.data;
+};
+
+// Family Calendar API
+export const getFamilyEvents = async (familyId: string, startDate?: Date, endDate?: Date) => {
+  const params: any = {};
+  if (startDate) params.date_range_start = startDate.toISOString();
+  if (endDate) params.date_range_end = endDate.toISOString();
+  
+  const response = await api.get(`/calendar/family/${familyId}/events`, { params });
+  return response.data;
+};
+
+export const getFamilyTodayEvents = async (familyId: string) => {
+  const response = await api.get(`/calendar/events/today?family_id=${familyId}`);
+  return response.data;
+};
+
+// Coordination API
+export const createCoordinationRequest = async (request: {
+  family_id: string;
+  coordination_type: string;
+  priority: string;
+  description: string;
+  location: string;
+  preferred_time: string;
+  pickup_details: {
+    child_name: string;
+    activity_name: string;
+    pickup_time: string;
+    pickup_day: string;
+    location: string;
+  };
+}) => {
+  const response = await api.post('/coordination/requests', request);
+  return response.data;
+};
+
+export const getCoordinationRequests = async (familyId?: string) => {
+  const params = familyId ? { family_id: familyId } : {};
+  const response = await api.get('/coordination/requests', { params });
+  return response.data;
+};
+
+export const suggestCoordination = async (requestId: string, familyId: string) => {
+  const response = await api.post('/ai/coordination/suggest', {
+    request_id: requestId,
+    family_id: familyId
+  });
+  return response.data;
+};
+
+// Enhanced AI with family context
+export const assignTaskWithFamily = async (
+  prompt: string,
+  familyId: string,
+  calendars: any[] = [],
+  currentDate: Date = new Date()
+) => {
+  const response = await api.post('/ai/task-assignment', {
+    prompt,
+    current_date: currentDate.toISOString(),
+    family_calendars: calendars,
+    family_id: familyId,
+    context: { enhanced_family_mode: true }
+  });
+  return response.data;
+};
+
 export default api;

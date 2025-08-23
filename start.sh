@@ -3,7 +3,8 @@
 # Calypso Startup Script
 # This script starts both the backend and frontend servers
 
-echo "🌟 Starting Calypso AI-Powered Family Calendar System"
+echo "🌟 Starting Calypso + FamilyFlow Integrated System"
+echo "🤖 AI-Powered Family Coordination & Calendar Platform"
 echo "=================================================="
 
 # Function to kill process on a specific port
@@ -52,16 +53,24 @@ if [ ! -f ".env" ]; then
 fi
 
 # Check for Python dependencies
-if [ ! -f "requirements_api.txt" ]; then
-    echo "⚠️  requirements_api.txt not found, skipping dependency check"
+if [ -f "requirements_integrated.txt" ]; then
+    echo "📦 Installing integrated backend dependencies..."
+    python3 -m pip install -q -r requirements_integrated.txt
+elif [ -f "requirements_api.txt" ]; then
+    echo "📦 Installing backend dependencies..."
+    python3 -m pip install -q -r requirements_api.txt
 else
-    # Install backend dependencies if needed
-    echo "📦 Checking backend dependencies..."
-    python3 -m pip install -q -r requirements_api.txt 2>/dev/null
+    echo "⚠️  No requirements file found, using existing environment"
 fi
 
-# Start backend in background
-python3 api.py &
+# Start integrated backend in background
+if [ -f "api_integrated.py" ]; then
+    echo "🚀 Starting integrated Calypso + FamilyFlow system..."
+    python3 api_integrated.py &
+else
+    echo "🚀 Starting standard API..."
+    python3 api.py &
+fi
 BACKEND_PID=$!
 echo "✅ Backend started (PID: $BACKEND_PID) at http://127.0.0.1:8000"
 
@@ -110,11 +119,13 @@ cleanup() {
 trap cleanup INT TERM
 
 echo ""
-echo "🎉 Calypso is now running!"
+echo "🎉 Calypso + FamilyFlow Integrated System is now running!"
 echo "=================================================="
 echo "📱 Frontend: http://localhost:3000"
 echo "🔧 Backend API: http://127.0.0.1:8000"
 echo "📖 API Docs: http://127.0.0.1:8000/docs"
+echo "🧠 Family AI: Enhanced with multi-agent coordination"
+echo "📅 Calendar: Full family member & coordination support"
 echo ""
 echo "Press Ctrl+C to stop both servers..."
 echo ""
