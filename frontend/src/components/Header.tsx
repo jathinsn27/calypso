@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronLeftIcon, ChevronRightIcon, CalendarIcon } from '@/components/Icons';
+import { ChevronLeftIcon, ChevronRightIcon, CalendarIcon, SidebarIcon } from '@/components/Icons';
 import type { ViewMode, AnimationDirection } from '@/types';
 import { isToday } from '@/utils/eventLayout';
 
@@ -10,6 +10,8 @@ interface HeaderProps {
   onViewChange: (view: ViewMode) => void;
   animationDirection: AnimationDirection;
   onOpenCalendarSync?: () => void;
+  isSidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
@@ -18,7 +20,9 @@ export const Header: React.FC<HeaderProps> = ({
   viewMode, 
   onViewChange, 
   animationDirection,
-  onOpenCalendarSync
+  onOpenCalendarSync,
+  isSidebarCollapsed,
+  onToggleSidebar
 }) => {
   const monthYear = currentDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   

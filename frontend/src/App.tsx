@@ -24,6 +24,7 @@ const App: React.FC = () => {
   const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
   
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
 
   const mainContentRef = useRef<HTMLElement>(null);
 
@@ -57,10 +58,6 @@ const App: React.FC = () => {
     setCurrentDate(newDate);
     setSelectedEvent(null);
   };
-  
-  const addEvent = (event: CalendarEvent) => {
-    setEvents(prev => [...prev, event]);
-  };
 
   const handleImportEvents = (importedEvents: CalendarEvent[]) => {
     setEvents(prev => [...prev, ...importedEvents]);
@@ -82,6 +79,14 @@ const App: React.FC = () => {
     }
   };
 
+  const handleAddEvent = useCallback((event: CalendarEvent) => {
+    setEvents(prev => [...prev, event]);
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setIsSidebarCollapsed(prev => !prev);
+  }, []);
+
   const filteredEvents = useMemo(() => {
     return events.filter(event => selectedMemberIds.includes(event.ownerId));
   }, [events, selectedMemberIds]);
@@ -99,15 +104,19 @@ const App: React.FC = () => {
         onMemberToggle={handleMemberToggle}
         events={events}
         currentDate={currentDate}
-        onEventCreated={addEvent}
+        onEventCreated={handleAddEvent}
+        isCollapsed={isSidebarCollapsed}
+        onToggleSidebar={toggleSidebar}
       />
-      <div
-        className="w-1.5 flex-shrink-0 cursor-col-resize group"
-        onMouseDown={startResizing}
-        title="Resize sidebar"
-      >
-        <div className="w-px h-full mx-auto bg-transparent group-hover:bg-slate-300 transition-colors duration-200" />
-      </div>
+      {!isSidebarCollapsed && (
+        <div
+          className="w-1.5 flex-shrink-0 cursor-col-resize group"
+          onMouseDown={startResizing}
+          title="Resize sidebar"
+        >
+          <div className="w-px h-full mx-auto bg-transparent group-hover:bg-slate-300 transition-colors duration-200" />
+        </div>
+      )}
       <main 
         ref={mainContentRef} 
         className="flex-1 flex flex-col p-6 bg-zinc-50 overflow-hidden relative" 
@@ -121,6 +130,8 @@ const App: React.FC = () => {
             onViewChange={setViewMode}
             animationDirection={animationDirection}
             onOpenCalendarSync={() => setIsCalendarSyncOpen(true)}
+            isSidebarCollapsed={isSidebarCollapsed}
+            onToggleSidebar={toggleSidebar}
           />
         </div>
         <div className="flex-grow mt-4 relative bg-white rounded-xl border border-slate-200/80">

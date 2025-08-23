@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import type { CalendarEvent, FamilyMember, ChatMessage, AgentResponse } from '@/types';
-import { UsersIcon, SparklesIcon, SendIcon, ChecklistIcon } from '@/components/Icons';
+import { UsersIcon, SparklesIcon, SendIcon, ChecklistIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/Icons';
 import { ChecklistPanel } from '@/components/ChecklistPanel';
 import { FAMILY_MEMBERS } from '@/constants';
 import { assignTask } from '@/services/api';
@@ -13,12 +13,16 @@ interface SidebarProps {
   events: CalendarEvent[];
   currentDate: Date;
   onEventCreated: (event: CalendarEvent) => void;
+  isCollapsed?: boolean;
+  onToggleSidebar?: () => void;
 }
 
-const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMemberIds' | 'onMemberToggle'>> = ({ 
+const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMemberIds' | 'onMemberToggle' | 'isCollapsed' | 'onToggleSidebar'>> = ({ 
   familyMembers, 
   selectedMemberIds, 
-  onMemberToggle 
+  onMemberToggle,
+  isCollapsed,
+  onToggleSidebar
 }) => {
   const isAllSelected = selectedMemberIds.length === familyMembers.length;
 
@@ -54,15 +58,28 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
           </button>
         )
       })}
+      {isCollapsed && onToggleSidebar && (
+        <div className="w-full px-4 mt-4">
+          <hr className="border-t border-slate-700 my-2"/>
+          <button
+            onClick={onToggleSidebar}
+            className="w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 bg-slate-700 border-2 border-transparent hover:bg-slate-600"
+            title="Show chat"
+          >
+            <ChevronRightIcon className="w-6 h-6 text-slate-300" />
+          </button>
+        </div>
+      )}
     </div>
   );
 };
 
-const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyMembers' | 'onEventCreated'>> = ({ 
+const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyMembers' | 'onEventCreated' | 'onToggleSidebar'>> = ({ 
   events, 
   currentDate, 
   familyMembers, 
-  onEventCreated 
+  onEventCreated,
+  onToggleSidebar
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [prompt, setPrompt] = useState('');
@@ -147,13 +164,24 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             <SparklesIcon className="w-5 h-5 text-violet-400" />
             <span>Calypso Assistant</span>
           </h2>
-          <button
-            onClick={() => setIsChecklistPanelOpen(true)}
-            className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
-            title="Generate Checklist"
-          >
-            <ChecklistIcon className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setIsChecklistPanelOpen(true)}
+              className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
+              title="Generate Checklist"
+            >
+              <ChecklistIcon className="w-5 h-5" />
+            </button>
+            {onToggleSidebar && (
+              <button
+                onClick={onToggleSidebar}
+                className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
+                title="Hide sidebar"
+              >
+                <ChevronLeftIcon className="w-5 h-5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-thin">
@@ -250,24 +278,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onMemberToggle,
   events,
   currentDate,
-  onEventCreated
+  onEventCreated,
+  isCollapsed,
+  onToggleSidebar
 }) => {
   return (
     <aside 
-      style={{ width: `${width}px` }}
-      className="h-full flex flex-shrink-0"
+      style={{ width: isCollapsed ? '80px' : `${width}px` }}
+      className="h-full flex flex-shrink-0 transition-all duration-300 ease-in-out"
     >
       <AvatarPanel 
         familyMembers={familyMembers} 
         selectedMemberIds={selectedMemberIds}
-        onMemberToggle={onMemberToggle} 
+        onMemberToggle={onMemberToggle}
+        isCollapsed={isCollapsed}
+        onToggleSidebar={onToggleSidebar}
       />
-      <ChatPanel 
-         events={events}
-         currentDate={currentDate}
-         familyMembers={familyMembers}
-         onEventCreated={onEventCreated}
-      />
+      <div 
+        className={`transition-all duration-300 ease-in-out ${
+          isCollapsed ? 'w-0 opacity-0 overflow-hidden' : 'flex-1 opacity-100'
+        }`}
+      >
+        <ChatPanel 
+           events={events}
+           currentDate={currentDate}
+           familyMembers={familyMembers}
+           onEventCreated={onEventCreated}
+           onToggleSidebar={onToggleSidebar}
+        />
+      </div>
     </aside>
   );
 };
