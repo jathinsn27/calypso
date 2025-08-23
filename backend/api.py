@@ -17,6 +17,7 @@ from google_calendar import GoogleCalendarAPI
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
+import google.generativeai as genai
 import json
 
 # Initialize FastAPI app
@@ -227,20 +228,87 @@ class TaskAssignmentRequest(BaseModel):
     family_calendars: List[Dict[str, Any]]
 
 @app.post("/api/ai/task-assignment")
-async def assign_task(request: TaskAssignmentRequest):
-    """Assign tasks to family members using AI (matches new_ui functionality)."""
+async def assign_task(request: TaskAssignmentRequest, generator: ChecklistGenerator = Depends(get_checklist_generator)):
+    """Assign tasks to family members using AI."""
     try:
-        # This would use the same logic as the new_ui geminiService
-        # For now, return a mock response that matches the expected format
+        # Create a detailed prompt for Gemini to analyze family schedules and assign tasks
+        calendar_info = ""
+        for calendar in request.family_calendars:
+            calendar_info += f"\n{calendar['owner']} has {len(calendar['events'])} events:\n"
+            for event in calendar['events']:
+                calendar_info += f"  - {event['title']} ({event['start']} to {event['end']})\n"
+        
+        prompt = f"""You are a family AI assistant. Analyze the following request and family calendars to assign the most appropriate family member to handle the task.
+
+User Request: "{request.prompt}"
+Current Date/Time: {request.current_date.isoformat()}
+
+Family Calendars:{calendar_info}
+
+Based on availability and context, determine:
+1. Which family member should handle this task
+2. A clear task title (be specific about what needs to be done)
+3. Appropriate start and end times
+4. Brief reasoning for your choice
+
+Return ONLY a JSON object with this exact format:
+{{
+    "assignedPerson": "Name",
+    "taskTitle": "Specific task description",
+    "startTime": "YYYY-MM-DDTHH:MM:SS",
+    "endTime": "YYYY-MM-DDTHH:MM:SS", 
+    "reasoning": "Brief explanation of why this person and timing"
+}}
+
+Family members available: Sarah, John, Max, Emma"""
+
+        # Use Gemini to generate the response
+        response = await generator.model.generate_content_async(
+            prompt,
+            generation_config=genai.types.GenerationConfig(
+                temperature=0.7,
+                candidate_count=1,
+                max_output_tokens=800,
+                top_p=0.8,
+                top_k=40,
+            )
+        )
+        
+        # Parse the JSON response
+        try:
+            response_text = response.text.strip()
+            # Remove any markdown code block markers if present
+            response_text = response_text.replace('```json', '').replace('```', '').strip()
+            result = json.loads(response_text)
+            
+            # Validate the response has required fields
+            required_fields = ['assignedPerson', 'taskTitle', 'startTime', 'endTime', 'reasoning']
+            if not all(field in result for field in required_fields):
+                raise ValueError("Missing required fields in AI response")
+            
+            return result
+            
+        except (json.JSONDecodeError, ValueError) as parse_error:
+            # Fallback to mock response if AI parsing fails
+            print(f"AI response parsing error: {parse_error}")
+            return {
+                "assignedPerson": "Sarah",
+                "taskTitle": "Handle user request",
+                "startTime": (request.current_date + timedelta(hours=1)).isoformat(),
+                "endTime": (request.current_date + timedelta(hours=2)).isoformat(),
+                "reasoning": "AI parsing failed, assigned to Sarah as fallback."
+            }
+            
+    except Exception as e:
+        print(f"Task assignment error: {str(e)}")
+        # Fallback response
         return {
-            "assignedPerson": "John",
+            "assignedPerson": "John", 
             "taskTitle": "Handle user request",
             "startTime": (request.current_date + timedelta(hours=1)).isoformat(),
             "endTime": (request.current_date + timedelta(hours=2)).isoformat(),
-            "reasoning": "John has the most availability during the requested time slot."
+            "reasoning": "System error occurred, assigned to John as backup."
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to assign task: {str(e)}")
 
 # OAuth endpoints for Google Calendar authentication
 @app.get("/api/calendar/auth/status")
