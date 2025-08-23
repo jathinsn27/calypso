@@ -29,7 +29,7 @@ export class CalypsoAudioWebSocket {
   // Event callbacks
   public onStatusChange?: (listening: boolean, connected: boolean) => void;
   public onAudioResponse?: (audioData: ArrayBuffer) => void;
-  public onTextResponse?: (text: string) => void;
+  public onTextResponse?: (text: string, voiceOriginated?: boolean, messageData?: any) => void;
   public onError?: (error: string) => void;
 
   constructor() {
@@ -55,8 +55,14 @@ export class CalypsoAudioWebSocket {
           console.log('📝 Received message:', message);
           
           if (message.type === 'voice_response' && message.text) {
-            console.log('🤖 Received voice response:', message.text);
-            this.onTextResponse?.(message.text);
+            console.log('🤖 Received voice response:', message.text, 'voice_originated:', message.voice_originated);
+            // Pass response data to handler
+            this.onTextResponse?.(message.text, message.voice_originated || false, message);
+          } else if (message.type === 'audio_data' && message.audio) {
+            console.log('🔊 Received Gemini TTS audio data');
+            // Decode base64 audio data
+            const audioData = Uint8Array.from(atob(message.audio), c => c.charCodeAt(0));
+            this.onAudioResponse?.(audioData.buffer);
           } else if (message.type === 'status') {
             console.log('📊 Status:', message.message);
           }
@@ -319,27 +325,75 @@ export class AudioResponsePlayer {
     try {
       if (!this.audioContext) return;
 
+      console.log('🔊 Playing Gemini TTS audio:', audioData.byteLength, 'bytes');
+
       // Stop any currently playing audio
       this.stopCurrentAudio();
 
-      // Decode the audio data
-      const audioBuffer = await this.audioContext.decodeAudioData(audioData.slice(0));
+      try {
+        // Try to decode as audio file first (WAV, MP3, etc.)
+        const audioBuffer = await this.audioContext.decodeAudioData(audioData.slice(0));
+        
+        // Create and play audio source
+        this.currentSource = this.audioContext.createBufferSource();
+        this.currentSource.buffer = audioBuffer;
+        this.currentSource.connect(this.audioContext.destination);
+        
+        this.currentSource.onended = () => {
+          console.log('🔊 ✅ Finished playing Gemini TTS response');
+          this.currentSource = null;
+        };
+
+        this.currentSource.start();
+        console.log('🔊 ✅ Playing Gemini TTS audio response');
+
+      } catch (decodeError) {
+        console.log('🔊 Decoding as raw PCM data...');
+        // Handle raw PCM audio data from Gemini
+        await this.playPCMAudio(audioData);
+      }
+
+    } catch (error) {
+      console.error('❌ Failed to play Gemini audio response:', error);
+    }
+  }
+
+  private async playPCMAudio(audioData: ArrayBuffer) {
+    try {
+      if (!this.audioContext) return;
+
+      // Convert raw PCM to AudioBuffer
+      const sampleRate = 24000; // Gemini's sample rate
+      const numChannels = 1; // Mono
       
+      // Convert bytes to 16-bit integers
+      const int16Array = new Int16Array(audioData);
+      const float32Array = new Float32Array(int16Array.length);
+      
+      // Convert from int16 to float32 [-1, 1] range
+      for (let i = 0; i < int16Array.length; i++) {
+        float32Array[i] = int16Array[i] / 32768.0;
+      }
+
+      // Create AudioBuffer
+      const audioBuffer = this.audioContext.createBuffer(numChannels, float32Array.length, sampleRate);
+      audioBuffer.getChannelData(0).set(float32Array);
+
       // Create and play audio source
       this.currentSource = this.audioContext.createBufferSource();
       this.currentSource.buffer = audioBuffer;
       this.currentSource.connect(this.audioContext.destination);
       
       this.currentSource.onended = () => {
-        console.log('🔊 Finished playing Calypso response');
+        console.log('🔊 ✅ Finished playing Gemini PCM audio');
         this.currentSource = null;
       };
 
       this.currentSource.start();
-      console.log('🔊 Playing Calypso audio response');
+      console.log('🔊 ✅ Playing Gemini PCM audio');
 
     } catch (error) {
-      console.error('❌ Failed to play audio response:', error);
+      console.error('❌ Failed to play PCM audio:', error);
     }
   }
 

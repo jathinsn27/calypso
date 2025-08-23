@@ -388,29 +388,207 @@ async def refresh_auth():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to refresh authentication: {str(e)}")
 
+# Optimized dual-step approach: fast text processing + efficient TTS
+async def process_voice_transcript_with_audio(transcript: str, family_context: dict) -> dict:
+    """Process voice transcript with text first, then generate audio efficiently"""
+    try:
+        # Step 1: Fast text processing with standard Gemini
+        import google.generativeai as genai
+        
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            return {"text": "Audio service not configured", "audio": None, "error": "No API key"}
+            
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel('gemini-2.5-flash')
+        
+        # Create context-aware prompt
+        prompt = f"""You are Calypso, a proactive family AI assistant. 
+
+User said: "{transcript}"
+
+Family Context:
+- Members: Sarah, John, Max, Emma  
+- Current time: {datetime.now().strftime("%A, %B %d at %I:%M %p")}
+- Sample schedule: {json.dumps(family_context.get('family_availability', {}), indent=2)}
+
+ONLY respond if the user mentioned:
+- Scheduling, appointments, calendar events
+- Family coordination, picking up someone
+- School events, activities, meetings
+- Time-related family tasks
+
+If NOT family scheduling related, respond with: "SILENCE"
+
+If IS family scheduling related, provide a helpful 1-2 sentence response with suggestions."""
+
+        # Generate text response
+        response = model.generate_content(prompt)
+        text_response = response.text.strip()
+        
+        # Step 2: Generate audio only if it's a valid response
+        audio_data = None
+        if text_response != "SILENCE":
+            print(f"🔊 Generating TTS for: {text_response[:50]}...")
+            tts_result = await generate_voice_response_optimized(text_response)
+            audio_data = tts_result.get("audio")
+        
+        return {
+            "text": text_response,
+            "audio": audio_data,
+            "error": None
+        }
+        
+    except Exception as e:
+        print(f"❌ Error in optimized voice processing: {e}")
+        return {"text": f"Error: {str(e)}", "audio": None, "error": str(e)}
+
+# Optimized TTS function with better error handling
+async def generate_voice_response_optimized(text: str) -> dict:
+    """Generate voice response using Gemini Live API with optimized settings"""
+    try:
+        from google import genai
+        from google.genai import types
+        import warnings
+        import sys
+        from io import StringIO
+        
+        # Suppress warnings
+        warnings.filterwarnings("ignore", message=".*non-data parts.*")
+        
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            return {"audio": None, "error": "No API key"}
+            
+        # Initialize client
+        client = genai.Client(
+            http_options={"api_version": "v1alpha"},
+            api_key=api_key
+        )
+        
+        # Configure for AUDIO-only to avoid websocket issues
+        config = types.LiveConnectConfig(
+            response_modalities=["AUDIO"],  # Audio only
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Zephyr")
+                )
+            )
+        )
+        
+        MODEL = "models/gemini-2.5-flash-exp-native-audio-thinking-dialog"
+        
+        try:
+            # Suppress stderr during connection
+            old_stderr = sys.stderr
+            sys.stderr = StringIO()
+            
+            async with client.aio.live.connect(model=MODEL, config=config) as session:
+                # Send text for TTS
+                await session.send(input=text, end_of_turn=True)
+                
+                # Collect audio chunks
+                audio_chunks = []
+                turn = session.receive()
+                async for response in turn:
+                    if hasattr(response, 'data') and response.data:
+                        audio_chunks.append(response.data)
+                
+                if audio_chunks:
+                    full_audio = b''.join(audio_chunks)
+                    return {"audio": full_audio, "error": None}
+                else:
+                    return {"audio": None, "error": "No audio generated"}
+            
+        except Exception as tts_error:
+            print(f"❌ TTS error: {tts_error}")
+            return {"audio": None, "error": str(tts_error)}
+        finally:
+            sys.stderr = old_stderr
+        
+    except Exception as e:
+        print(f"❌ TTS setup error: {e}")
+        return {"audio": None, "error": str(e)}
+
 # Generate audio response using Gemini text-to-speech
-async def generate_voice_response(text: str) -> bytes:
+async def generate_voice_response(text: str) -> dict:
     """Generate voice response using Gemini text-to-speech"""
     try:
         # Import here to avoid dependency issues
-        import google.generativeai as genai
+        from google import genai
+        from google.genai import types
+        import warnings
+        
+        # Suppress Gemini client warnings about non-data parts
+        warnings.filterwarnings("ignore", message=".*non-data parts.*")
+        
+        # Also redirect stderr temporarily to suppress client-level warnings
+        import sys
+        from io import StringIO
+        old_stderr = sys.stderr
         
         # Configure Gemini for text-to-speech
         api_key = os.environ.get("GEMINI_API_KEY")
         if not api_key:
             print("⚠️  GEMINI_API_KEY not available for TTS")
-            return b""
+            return {"error": "No API key", "audio": None}
             
-        genai.configure(api_key=api_key)
+        # Initialize Gemini client for Live API with TTS
+        client = genai.Client(
+            http_options={"api_version": "v1alpha"},
+            api_key=api_key
+        )
         
-        # Use Gemini's text-to-speech capabilities
-        # Note: This is a placeholder - actual Gemini TTS API integration would go here
-        # For now, we'll return the text and handle TTS on frontend
-        return text.encode('utf-8')
+        # Configure for audio-only response
+        config = types.LiveConnectConfig(
+            response_modalities=["AUDIO"],
+            speech_config=types.SpeechConfig(
+                voice_config=types.VoiceConfig(
+                    prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Zephyr")
+                )
+            )
+        )
+        
+        # Use Gemini Live API for text-to-speech
+        MODEL = "models/gemini-2.5-flash-exp-native-audio-thinking-dialog"
+        
+        try:
+            # Temporarily redirect stderr to suppress warnings
+            sys.stderr = StringIO()
+            
+            # Connect to Gemini Live API for TTS
+            async with client.aio.live.connect(model=MODEL, config=config) as session:
+                # Send text to be spoken
+                await session.send(input=text, end_of_turn=True)
+                
+                # Collect audio response - properly handle all response parts
+                audio_chunks = []
+                turn = session.receive()
+                async for response in turn:
+                    # Handle all response types without warnings
+                    if hasattr(response, 'data') and response.data:
+                        audio_chunks.append(response.data)
+                    # Silently ignore thought and text parts for TTS-only mode
+                    elif hasattr(response, 'text') or hasattr(response, 'thought'):
+                        continue  # Expected for audio-only responses
+                
+                if audio_chunks:
+                    # Combine audio chunks
+                    full_audio = b''.join(audio_chunks)
+                    return {"audio": full_audio, "error": None}
+                else:
+                    return {"audio": None, "error": "No audio generated"}
+            
+        except Exception as live_error:
+            print(f"❌ Gemini Live API TTS error: {live_error}")
+            return {"audio": None, "error": str(live_error)}
+        finally:
+            # Restore stderr
+            sys.stderr = old_stderr
         
     except Exception as e:
-        print(f"❌ Error generating voice response: {e}")
-        return b""
+        print(f"❌ Error generating Gemini voice response: {e}")
+        return {"audio": None, "error": str(e)}
 
 # Simple transcript processing instead of complex Gemini Live API
 async def process_voice_transcript(transcript: str, family_context: dict) -> str:
@@ -425,7 +603,7 @@ async def process_voice_transcript(transcript: str, family_context: dict) -> str
             return "Audio service not configured - missing GEMINI_API_KEY"
             
         genai.configure(api_key=api_key)
-        model = genai.GenerativeModel('gemini-1.5-flash')
+        model = genai.GenerativeModel('gemini-2.5-flash')
         
         # Create context-aware prompt
         prompt = f"""You are Calypso, a proactive family AI assistant. 
@@ -483,17 +661,49 @@ async def websocket_audio_endpoint(websocket: WebSocket):
                                     family_context = service.family_context if service else {}
                                     
                                     # Process with Gemini
-                                    response = await process_voice_transcript(transcript, family_context)
+                                    result = await process_voice_transcript_with_audio(transcript, family_context)
+                                    if result["error"]:
+                                        print(f"❌ Processing error: {result['error']}")
+                                        continue
+                                    response = result["text"]
                                     print(f"🤖 Generated response: {response}")
                                     
                                     # Only send response if it's not SILENCE (irrelevant topics)
                                     if response.strip() != "SILENCE":
-                                        # Send response back to frontend
-                                        await websocket.send_text(json.dumps({
-                                            "type": "voice_response",
-                                            "text": response,
-                                            "timestamp": datetime.now().isoformat()
-                                        }))
+                                        # Audio already generated in unified call
+                                        print("🔊 Using audio from unified Gemini Live API call")
+                                        tts_result = {"audio": result["audio"], "error": None}
+                                        
+                                        if tts_result["audio"]:
+                                            print("✅ Unified Gemini text + audio generated successfully")
+                                            # Send both text and audio response
+                                            await websocket.send_text(json.dumps({
+                                                "type": "voice_response",
+                                                "text": response,
+                                                "voice_originated": True,
+                                                "has_audio": True,
+                                                "timestamp": datetime.now().isoformat()
+                                            }))
+                                            
+                                            # Send audio data separately as binary
+                                            import base64
+                                            await websocket.send_text(json.dumps({
+                                                "type": "audio_data",
+                                                "audio": base64.b64encode(tts_result["audio"]).decode('utf-8'),
+                                                "format": "pcm",
+                                                "sample_rate": 24000
+                                            }))
+                                        else:
+                                            print(f"⚠️ Gemini TTS failed: {tts_result['error']}")
+                                            # Fallback to text-only response
+                                            await websocket.send_text(json.dumps({
+                                                "type": "voice_response",
+                                                "text": response,
+                                                "voice_originated": True,
+                                                "has_audio": False,
+                                                "tts_error": tts_result["error"],
+                                                "timestamp": datetime.now().isoformat()
+                                            }))
                                     else:
                                         print("🤫 Staying silent - non-relevant topic detected")
                                     

@@ -92,10 +92,12 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
   const [isConnected, setIsConnected] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [isProactiveMode, setIsProactiveMode] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   
   const chatEndRef = useRef<HTMLDivElement>(null);
   const audioWebSocket = useRef<CalypsoAudioWebSocket | null>(null);
   const audioPlayer = useRef<AudioResponsePlayer | null>(null);
+  const isVoiceRequest = useRef<boolean>(false);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -127,42 +129,32 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
       }
     };
 
-    audioWebSocket.current.onTextResponse = (text) => {
-      console.log('💬 Calypso proactive response:', text);
+    audioWebSocket.current.onTextResponse = (text, voiceOriginated = false, messageData) => {
+      console.log('💬 Calypso response:', text, 'voice_originated:', voiceOriginated);
       
-      // Add proactive response to chat
-      const proactiveMessage: ChatMessage = {
-        id: `msg-${Date.now()}-proactive`,
+      // Add response to chat
+      const responseMessage: ChatMessage = {
+        id: `msg-${Date.now()}-response`,
         role: 'assistant',
         content: text,
         timestamp: new Date()
       };
       
-      setMessages(prev => [...prev, proactiveMessage]);
+      setMessages(prev => [...prev, responseMessage]);
       
-      // Speak the response aloud using browser TTS
-      if (isProactiveMode && 'speechSynthesis' in window) {
-        try {
-          // Cancel any ongoing speech
-          window.speechSynthesis.cancel();
-          
-          const utterance = new SpeechSynthesisUtterance(text);
-          utterance.rate = 1.0;
-          utterance.pitch = 1.0;
-          utterance.volume = 1.0;
-          
-          utterance.onstart = () => console.log('🔊 Started reading Calypso response');
-          utterance.onend = () => console.log('🔊 Finished reading Calypso response');
-          utterance.onerror = (error) => console.error('🔊 TTS Error:', error);
-          
-          // Small delay to ensure UI updates first
-          setTimeout(() => {
-            window.speechSynthesis.speak(utterance);
-          }, 200);
-          
-        } catch (error) {
-          console.error('❌ Failed to speak response:', error);
+      // Check if we have Gemini TTS audio or need fallback
+      if (voiceOriginated) {
+        if (messageData?.has_audio) {
+          console.log('🔊 Gemini TTS audio will be played when received');
+        } else if (messageData?.tts_error) {
+          console.warn('⚠️ Gemini TTS failed, using browser fallback:', messageData.tts_error);
+          speakResponse(text);
+        } else {
+          console.log('🔊 Using browser TTS fallback');
+          speakResponse(text);
         }
+      } else {
+        console.log('🔇 Text response - not speaking');
       }
     };
 
@@ -207,6 +199,92 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
       audioWebSocket.current.updateFamilyContext(familyContext);
     }
   }, [events, currentDate, familyMembers, isConnected]);
+
+  // Enhanced Text-to-Speech Function
+  const speakResponse = useCallback((text: string) => {
+    if (!('speechSynthesis' in window)) {
+      console.error('❌ SpeechSynthesis not supported');
+      return;
+    }
+
+    try {
+      console.log('🔊 Preparing to speak:', text);
+      
+      // Cancel any ongoing speech
+      window.speechSynthesis.cancel();
+
+      // Wait for voices to be loaded
+      const speakWithVoice = () => {
+        const utterance = new SpeechSynthesisUtterance(text);
+        
+        // Configure speech parameters
+        utterance.rate = 1.0;
+        utterance.pitch = 1.0;
+        utterance.volume = 1.0;
+        
+        // Try to use a high-quality voice if available
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          // Prefer English voices
+          const englishVoice = voices.find(voice => 
+            voice.lang.startsWith('en') && voice.localService
+          ) || voices.find(voice => voice.lang.startsWith('en')) || voices[0];
+          
+          utterance.voice = englishVoice;
+          console.log('🔊 Using voice:', englishVoice.name, englishVoice.lang);
+        }
+        
+        // Set up event handlers with enhanced logging
+        utterance.onstart = () => {
+          console.log('🔊 ✅ Started speaking:', text.substring(0, 50) + '...');
+          setIsSpeaking(true);
+        };
+        
+        utterance.onend = () => {
+          console.log('🔊 ✅ Finished speaking response');
+          setIsSpeaking(false);
+        };
+        
+        utterance.onerror = (error) => {
+          console.error('🔊 ❌ TTS Error:', error);
+          console.error('🔊 Error details:', {
+            error: error.error,
+            message: error.message || 'Unknown TTS error'
+          });
+          setIsSpeaking(false);
+        };
+
+        // Speak the utterance
+        console.log('🔊 Calling speechSynthesis.speak()...');
+        window.speechSynthesis.speak(utterance);
+        
+        // Verify synthesis is working
+        setTimeout(() => {
+          if (window.speechSynthesis.speaking) {
+            console.log('🔊 ✅ Speech synthesis confirmed active');
+          } else {
+            console.warn('🔊 ⚠️ Speech synthesis not active after 100ms');
+          }
+        }, 100);
+      };
+
+      // Handle voice loading
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length === 0) {
+        console.log('🔊 Waiting for voices to load...');
+        window.speechSynthesis.addEventListener('voiceschanged', () => {
+          console.log('🔊 Voices loaded, attempting speech...');
+          speakWithVoice();
+        }, { once: true });
+      } else {
+        console.log('🔊 Voices available, speaking immediately...');
+        speakWithVoice();
+      }
+      
+    } catch (error) {
+      console.error('❌ Failed to speak response:', error);
+    }
+  }, []);
 
   // Audio Control Functions
   const toggleProactiveMode = useCallback(async () => {
@@ -356,22 +434,25 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
         </div>
         
         {/* Audio Status Indicator */}
-        {(isProactiveMode || audioError || !isConnected) && (
+        {(isProactiveMode || audioError || !isConnected || isSpeaking) && (
           <div className="mt-3 flex items-center gap-2 text-sm">
             <div className={`w-2 h-2 rounded-full ${
               audioError ? 'bg-red-500' :
               !isConnected ? 'bg-yellow-500' :
+              isSpeaking ? 'bg-blue-500 animate-pulse' :
               isListening ? 'bg-green-500 animate-pulse' :
               'bg-slate-500'
             }`}></div>
             <span className={`text-xs ${
               audioError ? 'text-red-400' :
               !isConnected ? 'text-yellow-400' :
+              isSpeaking ? 'text-blue-400' :
               isListening ? 'text-green-400' :
               'text-slate-400'
             }`}>
               {audioError ? `Error: ${audioError}` :
                !isConnected ? 'Connecting to audio service...' :
+               isSpeaking ? '🔊 Calypso is speaking...' :
                isListening ? 'Listening proactively for family scheduling...' :
                isProactiveMode ? 'Proactive mode active' :
                'Audio service ready'}
