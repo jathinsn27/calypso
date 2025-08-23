@@ -4,6 +4,7 @@ import { UsersIcon, SparklesIcon, SendIcon, ChecklistIcon, ChevronLeftIcon, Chev
 import { ChecklistPanel } from '@/components/ChecklistPanel';
 import { FAMILY_MEMBERS } from '@/constants';
 import { assignTask } from '@/services/api';
+import { CalypsoAudioWebSocket, AudioResponsePlayer } from '@/services/audioWebSocket';
 
 interface SidebarProps {
   width: number;
@@ -85,11 +86,134 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isChecklistPanelOpen, setIsChecklistPanelOpen] = useState(false);
+  
+  // Proactive Audio States
+  const [isListening, setIsListening] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [isProactiveMode, setIsProactiveMode] = useState(false);
+  
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const audioWebSocket = useRef<CalypsoAudioWebSocket | null>(null);
+  const audioPlayer = useRef<AudioResponsePlayer | null>(null);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isLoading]);
+
+  // Initialize Calypso Proactive Audio
+  useEffect(() => {
+    // Initialize audio WebSocket and player
+    audioWebSocket.current = new CalypsoAudioWebSocket();
+    audioPlayer.current = new AudioResponsePlayer();
+
+    // Setup event handlers
+    audioWebSocket.current.onStatusChange = (listening, connected) => {
+      setIsListening(listening);
+      setIsConnected(connected);
+      
+      if (connected) {
+        setAudioError(null);
+        console.log('🔌 Connected to Calypso Audio Service');
+      } else {
+        console.log('🔌 Disconnected from Calypso Audio Service');
+      }
+    };
+
+    audioWebSocket.current.onAudioResponse = async (audioData) => {
+      console.log('🔊 Received Calypso audio response');
+      if (audioPlayer.current) {
+        await audioPlayer.current.playAudioResponse(audioData);
+      }
+    };
+
+    audioWebSocket.current.onTextResponse = (text) => {
+      console.log('💬 Calypso proactive response:', text);
+      
+      // Add proactive response to chat
+      const proactiveMessage: ChatMessage = {
+        id: `msg-${Date.now()}-proactive`,
+        role: 'assistant',
+        content: text,
+        timestamp: new Date()
+      };
+      
+      setMessages(prev => [...prev, proactiveMessage]);
+    };
+
+    audioWebSocket.current.onError = (error) => {
+      console.error('❌ Calypso Audio Error:', error);
+      setAudioError(error);
+      setIsListening(false);
+    };
+
+    return () => {
+      // Cleanup on component unmount
+      if (audioWebSocket.current) {
+        audioWebSocket.current.disconnect();
+      }
+      if (audioPlayer.current) {
+        audioPlayer.current.disconnect();
+      }
+    };
+  }, []);
+
+  // Update family context when events or date changes
+  useEffect(() => {
+    if (audioWebSocket.current && isConnected) {
+      const familyContext = {
+        current_events: events.map(event => ({
+          title: event.title,
+          owner: familyMembers.find(m => m.id === event.ownerId)?.name || 'Unknown',
+          start: event.start.toISOString(),
+          end: event.end.toISOString()
+        })),
+        family_availability: familyMembers.reduce((acc, member) => {
+          const memberEvents = events.filter(e => e.ownerId === member.id);
+          acc[member.name] = memberEvents.length > 0 
+            ? `Has ${memberEvents.length} event(s) scheduled`
+            : 'Available';
+          return acc;
+        }, {} as Record<string, string>),
+        current_date: currentDate.toISOString(),
+        last_updated: new Date().toISOString()
+      };
+
+      audioWebSocket.current.updateFamilyContext(familyContext);
+    }
+  }, [events, currentDate, familyMembers, isConnected]);
+
+  // Audio Control Functions
+  const toggleProactiveMode = useCallback(async () => {
+    if (!audioWebSocket.current) return;
+
+    try {
+      if (isProactiveMode) {
+        // Stop proactive listening
+        audioWebSocket.current.stopListening();
+        await audioWebSocket.current.stopAudioService();
+        setIsProactiveMode(false);
+        console.log('🛑 Stopped Calypso proactive listening');
+      } else {
+        // Start proactive listening
+        const serviceStarted = await audioWebSocket.current.startAudioService();
+        if (serviceStarted) {
+          const listeningStarted = await audioWebSocket.current.startListening();
+          if (listeningStarted) {
+            setIsProactiveMode(true);
+            console.log('🎤 Started Calypso proactive listening');
+          } else {
+            setAudioError('Failed to start microphone access');
+          }
+        } else {
+          setAudioError('Failed to start audio service');
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error toggling proactive mode:', error);
+      setAudioError('Failed to toggle proactive mode');
+    }
+  }, [isProactiveMode]);
 
   const handleAgentSubmit = useCallback(async (userPrompt: string) => {
     if (!userPrompt.trim()) return;
@@ -165,6 +289,28 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             <span>Calypso Assistant</span>
           </h2>
           <div className="flex items-center gap-1">
+            {/* Proactive Audio Toggle */}
+            <button
+              onClick={toggleProactiveMode}
+              className={`p-2 transition-all duration-200 rounded-lg border ${
+                isProactiveMode 
+                  ? 'bg-green-600 border-green-500 text-white shadow-lg' 
+                  : 'text-slate-400 hover:text-white border-slate-700 hover:bg-slate-800'
+              }`}
+              title={isProactiveMode ? "Stop Continuous Listening" : "Start Continuous Listening"}
+              disabled={!isConnected}
+            >
+              <div className="relative">
+                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                  <path d="M7 4a3 3 0 016 0v6a3 3 0 11-6 0V4z" />
+                  <path d="M5.5 9.643a.75.75 0 00-1.5 0V10c0 3.06 2.29 5.585 5.25 5.954V17.5h-1.5a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5h-1.5v-1.546A6.001 6.001 0 0016 10v-.357a.75.75 0 00-1.5 0V10a4.5 4.5 0 01-9 0v-.357z" />
+                </svg>
+                {isListening && (
+                  <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                )}
+              </div>
+            </button>
+            
             <button
               onClick={() => setIsChecklistPanelOpen(true)}
               className="p-2 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-800"
@@ -183,17 +329,66 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             )}
           </div>
         </div>
+        
+        {/* Audio Status Indicator */}
+        {(isProactiveMode || audioError || !isConnected) && (
+          <div className="mt-3 flex items-center gap-2 text-sm">
+            <div className={`w-2 h-2 rounded-full ${
+              audioError ? 'bg-red-500' :
+              !isConnected ? 'bg-yellow-500' :
+              isListening ? 'bg-green-500 animate-pulse' :
+              'bg-slate-500'
+            }`}></div>
+            <span className={`text-xs ${
+              audioError ? 'text-red-400' :
+              !isConnected ? 'text-yellow-400' :
+              isListening ? 'text-green-400' :
+              'text-slate-400'
+            }`}>
+              {audioError ? `Error: ${audioError}` :
+               !isConnected ? 'Connecting to audio service...' :
+               isListening ? 'Listening proactively for family scheduling...' :
+               isProactiveMode ? 'Proactive mode active' :
+               'Audio service ready'}
+            </span>
+            {audioError && (
+              <button
+                onClick={() => setAudioError(null)}
+                className="text-xs text-slate-500 hover:text-slate-400 ml-2"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-6 scrollbar-thin">
         {messages.length === 0 && !isLoading && (
           <div className="text-center text-slate-400 text-sm mt-8 space-y-3">
-            <p className="font-semibold text-base mb-2">Welcome to your AI assistant!</p>
-            <p>Try asking things like:</p>
+            <p className="font-semibold text-base mb-2 text-violet-300">Welcome to Calypso!</p>
+            <p>Your proactive family AI assistant</p>
+            
+            {isProactiveMode ? (
+              <div className="bg-green-900/20 border border-green-700/50 p-3 rounded-lg">
+                <p className="text-green-400 font-medium">🎤 Listening continuously...</p>
+                <p className="text-xs mt-1">I'll only respond when I hear family scheduling conversations</p>
+              </div>
+            ) : (
+              <div className="bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
+                <p className="text-violet-300 font-medium">Click the microphone to start continuous listening</p>
+                <p className="text-xs mt-1">Or type a message below</p>
+              </div>
+            )}
+            
+            <p className="mt-4">Try saying or asking:</p>
             <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
               <p className="text-slate-300 italic">"Who can pick up Max tomorrow at 3pm?"</p>
             </div>
             <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
-              <p className="text-slate-300 italic">"Generate a checklist for team standup"</p>
+              <p className="text-slate-300 italic">"Schedule a family dinner for Saturday"</p>
+            </div>
+            <div className="text-left bg-slate-800/80 p-3 rounded-lg border border-slate-700/50">
+              <p className="text-slate-300 italic">"Generate a checklist for grocery shopping"</p>
             </div>
           </div>
         )}
