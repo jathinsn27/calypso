@@ -1,36 +1,185 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🏠 FamilyFlow - Family Coordination System
 
-## Getting Started
+A modern web application for intelligent family logistics coordination, built with a clean frontend/backend architecture.
 
-First, run the development server:
+## 🏗️ **Project Structure**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+familyflow/
+├── app/                    # ⚛️ Next.js Frontend Application
+│   ├── page.tsx           # Main entry point (Setup Wizard First)
+│   ├── layout.tsx         # Root layout
+│   └── globals.css        # Global styles
+├── components/             # React Components
+│   ├── SetupWizard.tsx    # 🎯 MAIN ENTRY POINT - Family Setup
+│   ├── FamilyDashboard.tsx # Family overview dashboard
+│   ├── ChildInterface.tsx # Child communication interface
+│   ├── ParentInterface.tsx # Parent management interface
+│   ├── CoordinatorView.tsx # Coordination management
+│   └── ScenarioTester.tsx # Progressive development testing
+├── backend/                # 🐍 Python Backend Engine
+│   ├── familyflow/         # Backend package
+│   │   ├── cli.py         # Command-line interface
+│   │   ├── models/        # Data models and schemas
+│   │   ├── core/          # Business logic engines
+│   │   └── config/        # Configuration management
+│   ├── setup.py           # Backend package setup
+│   └── requirements.txt   # Python dependencies
+├── frontend/               # TypeScript type definitions
+│   └── types/             # Frontend type interfaces
+└── README_REFACTORED.md    # Detailed architecture documentation
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 🎯 **Key Features**
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### **🏠 Setup Wizard (Main Entry Point)**
+- **Step 1**: Parent 1 Configuration (name, work schedule, pickup preferences)
+- **Step 2**: Parent 2 Configuration (name, work schedule, pickup preferences)
+- **Step 3**: Children & Activities Setup (names, ages, activities, special needs)
+- **Step 4**: Review & Save Configuration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### **📊 Family Dashboard**
+- Family member overview
+- Activity schedules
+- Quick coordination actions
+- Recent events and updates
 
-## Learn More
+### **🧪 Progressive Development Scenarios**
+- **Week 1-2**: Single Activity Cancellation (Basic)
+- **Week 3-4**: Multiple Children Coordination (Moderate)
+- **Week 5-6**: Crisis Management (Complex)
 
-To learn more about Next.js, take a look at the following resources:
+## 🚀 **Getting Started**
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### **Frontend Development (Next.js)**
+```bash
+cd familyflow
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+# Install dependencies
+npm install
 
-## Deploy on Vercel
+# Start development server
+npm run dev
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# Build for production
+npm run build
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+# Start production server
+npm start
+```
+
+### **Backend Development (Python)**
+```bash
+cd familyflow/backend
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Install backend package in development mode
+pip install -e .
+
+# Run CLI demo
+familyflow demo
+
+# Run specific demos
+familyflow coordination
+familyflow scenarios
+familyflow config
+```
+
+### **Full Stack Development**
+```bash
+# Terminal 1: Frontend
+cd familyflow
+npm run dev
+
+# Terminal 2: Backend
+cd familyflow/backend
+familyflow demo
+```
+
+## 🌐 **Access the Application**
+
+1. **Start the frontend**: `npm run dev`
+2. **Open browser**: Navigate to [http://localhost:3000](http://localhost:3000)
+3. **Setup Wizard**: Complete family configuration (main entry point)
+4. **Access Features**: Dashboard, coordination, scenarios, etc.
+
+## 🏛️ **Architecture Overview**
+
+### **Frontend (Next.js + TypeScript)**
+- **Setup Wizard First**: Main entry point for all users
+- **Component-based**: Modular React components
+- **Type-safe**: Strong TypeScript interfaces
+- **Responsive**: Tailwind CSS for modern UI
+
+### **Backend (Python)**
+- **Clean Architecture**: Separated concerns and responsibilities
+- **Data Models**: Validated family and coordination structures
+- **Core Engines**: Coordination and scenario execution
+- **Configuration**: YAML/JSON family configuration management
+
+### **Data Flow**
+1. **Setup Wizard** → Family configuration
+2. **Configuration** → Backend processing
+3. **Coordination** → Parent-to-parent communication
+4. **Scenarios** → Progressive development testing
+
+## 🔧 **Technology Stack**
+
+### **Frontend**
+- **Next.js 15** - React framework
+- **TypeScript** - Type safety
+- **Tailwind CSS** - Styling
+- **React Hooks** - State management
+
+### **Backend**
+- **Python 3.9+** - Backend engine
+- **Pydantic** - Data validation
+- **PyYAML** - Configuration files
+- **FastAPI** - Future API endpoints
+
+## 📚 **Documentation**
+
+- **Main README**: This file - quick start and overview
+- **Architecture README**: `README_REFACTORED.md` - detailed technical documentation
+- **Backend Docs**: `backend/README.md` - Python backend documentation
+- **API Reference**: `docs/api.md` - API endpoints and usage
+
+## 🎯 **Development Workflow**
+
+1. **Setup First**: Always start with family configuration
+2. **Progressive Testing**: Build complexity through scenarios
+3. **Real-time Coordination**: Test parent-to-parent communication
+4. **Iterative Improvement**: Refine based on family needs
+
+## 🚀 **Deployment**
+
+### **Frontend (Vercel/Netlify)**
+```bash
+npm run build
+# Deploy dist/ folder to your hosting platform
+```
+
+### **Backend (Docker/Python)**
+```bash
+cd backend
+pip install -r requirements.txt
+python -m familyflow.cli demo
+```
+
+## 🤝 **Contributing**
+
+1. **Fork** the repository
+2. **Create** a feature branch
+3. **Follow** the established architecture
+4. **Test** with progressive scenarios
+5. **Submit** a pull request
+
+## 📄 **License**
+
+MIT License - see LICENSE file for details.
+
+---
+
+**🏠 FamilyFlow: Making family coordination simple, intelligent, and efficient!**

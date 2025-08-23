@@ -1,195 +1,204 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { FamilyDashboard } from "@/components/FamilyDashboard";
-import { ChildInterface } from "@/components/ChildInterface";
-import { ParentInterface } from "@/components/ParentInterface";
-import { CoordinatorView } from "@/components/CoordinatorView";
-import { SetupWizard } from "@/components/SetupWizard";
-import { ScenarioTester } from "@/components/ScenarioTester";
+import { SetupWizard } from "../components/SetupWizard";
+import { FamilyDashboard } from "../components/FamilyDashboard";
+import { ChildInterface } from "../components/ChildInterface";
+import { ParentInterface } from "../components/ParentInterface";
+import { CoordinatorView } from "../components/CoordinatorView";
+import { ScenarioTester } from "../components/ScenarioTester";
+
+// Main application view types
+type AppView = "setup" | "dashboard" | "child" | "parent" | "coordinator" | "scenarios";
 
 export default function Home() {
-  const [activeView, setActiveView] = useState<"setup" | "dashboard" | "child" | "parent" | "coordinator" | "scenarios">("setup");
-  const [selectedMember] = useState<string | null>(null);
-  const [hasFamilyConfig, setHasFamilyConfig] = useState(false);
+  // Setup wizard is the main entry point
+  const [currentView, setCurrentView] = useState<AppView>("setup");
+  const [familyConfig, setFamilyConfig] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
+  // Check for existing family configuration on app start
   useEffect(() => {
-    // Check if family configuration exists
-    const config = localStorage.getItem('familyflow_config');
-    if (config) {
-      setHasFamilyConfig(true);
-      setActiveView("dashboard");
+    const savedConfig = localStorage.getItem('familyflow_config');
+    if (savedConfig) {
+      try {
+        const config = JSON.parse(savedConfig);
+        setFamilyConfig(config);
+        setCurrentView("dashboard");
+      } catch (error) {
+        console.error("Error loading family config:", error);
+        localStorage.removeItem('familyflow_config');
+      }
     }
+    setIsLoading(false);
   }, []);
 
-  const handleSetupComplete = () => {
-    setHasFamilyConfig(true);
-    setActiveView("dashboard");
+  // Handle setup completion - this is the main flow
+  const handleSetupComplete = (config: any) => {
+    setFamilyConfig(config);
+    setCurrentView("dashboard");
+    // Save to localStorage for persistence
+    localStorage.setItem('familyflow_config', JSON.stringify(config));
   };
 
-  const getNavigationItems = () => {
-    if (!hasFamilyConfig) {
-      return [
-        { key: "setup", label: "🏠 Family Setup", description: "Configure your family" }
-      ];
-    }
-
-    return [
-      { key: "dashboard", label: "📊 Dashboard", description: "Family overview" },
-      { key: "child", label: "👶 Child View", description: "Child interface" },
-      { key: "parent", label: "👨‍💼 Parent View", description: "Parent interface" },
-      { key: "coordinator", label: "🎯 Coordinator", description: "Coordination view" },
-      { key: "scenarios", label: "🧪 Scenarios", description: "Test scenarios" }
-    ];
+  // Handle navigation between views
+  const navigateTo = (view: AppView) => {
+    setCurrentView(view);
   };
 
-  const renderContent = () => {
-    switch (activeView) {
-      case "setup":
-        return <SetupWizard onComplete={handleSetupComplete} />;
-      case "dashboard":
-        return <FamilyDashboard />;
-      case "child":
-        return <ChildInterface />;
-      case "parent":
-        return <ParentInterface selectedParent={selectedMember} />;
-      case "coordinator":
-        return <CoordinatorView />;
-      case "scenarios":
-        return <ScenarioTester />;
-      default:
-        return <SetupWizard onComplete={handleSetupComplete} />;
-    }
+  // Reset family configuration and return to setup
+  const resetFamilyConfig = () => {
+    setFamilyConfig(null);
+    setCurrentView("setup");
+    localStorage.removeItem('familyflow_config');
   };
 
-  const getViewTitle = () => {
-    const titles = {
-      setup: "Family Setup Wizard",
-      dashboard: "Family Dashboard",
-      child: "Child Interface",
-      parent: "Parent Interface",
-      coordinator: "Coordinator View",
-      scenarios: "Scenario Testing"
-    };
-    return titles[activeView] || "FamilyFlow";
-  };
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-indigo-600 mx-auto mb-4"></div>
+          <h2 className="text-xl font-semibold text-gray-700">Loading FamilyFlow...</h2>
+          <p className="text-gray-500">Preparing your family coordination system</p>
+        </div>
+      </div>
+    );
+  }
 
-  const getViewDescription = () => {
-    const descriptions = {
-      setup: "Configure your family for intelligent pickup coordination",
-      dashboard: "Overview of family members and activities",
-      child: "Child-friendly interface for communication",
-      parent: "Parent interface for schedule management",
-      coordinator: "Coordination and crisis management",
-      scenarios: "Test progressive development scenarios"
-    };
-    return descriptions[activeView] || "";
-  };
-
+  // Main application render
   return (
-    <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
-      <div className="container mx-auto px-4 py-8">
-        {/* Header */}
-        <header className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">FamilyFlow</h1>
-          <p className="text-gray-600">Intelligent Family Logistics Coordination</p>
-          
-          {/* Setup Status */}
-          {!hasFamilyConfig && (
-            <div className="mt-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-              <div className="flex items-center">
-                <div className="flex-shrink-0">
-                  <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div className="ml-3">
-                  <h3 className="text-sm font-medium text-yellow-800">
-                    Family Setup Required
-                  </h3>
-                  <div className="mt-2 text-sm text-yellow-700">
-                    <p>
-                      Complete the family setup wizard to start using FamilyFlow. This will configure your family members, schedules, and activities for intelligent pickup coordination.
-                    </p>
-                  </div>
-                </div>
-              </div>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center">
+              <h1 className="text-2xl font-bold text-indigo-600">🏠 FamilyFlow</h1>
+              <span className="ml-2 text-sm text-gray-500">Family Coordination System</span>
             </div>
-          )}
-        </header>
-
-        {/* Navigation */}
-        {hasFamilyConfig && (
-          <nav className="mb-8">
-            <div className="flex flex-wrap gap-2">
-              {getNavigationItems().map((item) => (
+            
+            {/* Navigation - only show when family is configured */}
+            {familyConfig && (
+              <nav className="flex space-x-4">
                 <button
-                  key={item.key}
-                  onClick={() => setActiveView(item.key as any)}
-                  className={`px-6 py-3 rounded-lg font-medium transition-colors ${
-                    activeView === item.key
-                      ? "bg-indigo-600 text-white shadow-lg"
-                      : "bg-white text-gray-700 hover:bg-gray-100 shadow-sm"
+                  onClick={() => navigateTo("dashboard")}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    currentView === "dashboard"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
                   }`}
-                  title={item.description}
                 >
-                  {item.label}
+                  📊 Dashboard
                 </button>
-              ))}
+                <button
+                  onClick={() => navigateTo("child")}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    currentView === "child"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  👶 Child View
+                </button>
+                <button
+                  onClick={() => navigateTo("parent")}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    currentView === "parent"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  👨‍💼 Parent View
+                </button>
+                <button
+                  onClick={() => navigateTo("coordinator")}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    currentView === "coordinator"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  🎯 Coordinator
+                </button>
+                <button
+                  onClick={() => navigateTo("scenarios")}
+                  className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    currentView === "scenarios"
+                      ? "bg-indigo-100 text-indigo-700"
+                      : "text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  🧪 Scenarios
+                </button>
+              </nav>
+            )}
+
+            {/* User actions */}
+            <div className="flex items-center space-x-3">
+              {familyConfig && (
+                <button
+                  onClick={resetFamilyConfig}
+                  className="px-3 py-2 text-sm text-red-600 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                >
+                  🔄 Reset Family
+                </button>
+              )}
             </div>
-          </nav>
-        )}
-
-        {/* View Title and Description */}
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">{getViewTitle()}</h2>
-          <p className="text-gray-600">{getViewDescription()}</p>
+          </div>
         </div>
+      </header>
 
-        {/* Main Content */}
-        <div className="bg-white rounded-xl shadow-lg p-6">
-          {renderContent()}
-        </div>
-
-        {/* Quick Actions */}
-        {hasFamilyConfig && (
-          <div className="mt-8 text-center">
-            <div className="bg-gray-50 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-4">Quick Actions</h3>
-              <div className="flex flex-wrap justify-center gap-4">
-                <button
-                  onClick={() => setActiveView("setup")}
-                  className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
-                >
-                  🔧 Edit Family Configuration
-                </button>
-                <button
-                  onClick={() => setActiveView("scenarios")}
-                  className="px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors"
-                >
-                  🧪 Test Scenarios
-                </button>
-                <button
-                  onClick={() => {
-                    localStorage.removeItem('familyflow_config');
-                    setHasFamilyConfig(false);
-                    setActiveView("setup");
-                  }}
-                  className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
-                >
-                  🗑️ Reset Configuration
-                </button>
-              </div>
-            </div>
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {currentView === "setup" && (
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-gray-900 mb-4">
+              Welcome to FamilyFlow! 🏠
+            </h2>
+            <p className="text-xl text-gray-600 mb-8">
+              Let's set up your family coordination system. This will only take a few minutes.
+            </p>
           </div>
         )}
 
-        {/* Footer */}
-        <footer className="mt-12 text-center text-gray-500 text-sm">
-          <p>FamilyFlow - Progressive Development Approach</p>
-          <p className="mt-1">Week 1-6: From basic coordination to crisis management</p>
-        </footer>
-      </div>
-    </main>
+        {/* Render current view */}
+        {currentView === "setup" && (
+          <SetupWizard onComplete={handleSetupComplete} />
+        )}
+        
+        {currentView === "dashboard" && familyConfig && (
+          <FamilyDashboard familyConfig={familyConfig} />
+        )}
+        
+        {currentView === "child" && familyConfig && (
+          <ChildInterface familyConfig={familyConfig} />
+        )}
+        
+        {currentView === "parent" && familyConfig && (
+          <ParentInterface familyConfig={familyConfig} />
+        )}
+        
+        {currentView === "coordinator" && familyConfig && (
+          <CoordinatorView familyConfig={familyConfig} />
+        )}
+        
+        {currentView === "scenarios" && familyConfig && (
+          <ScenarioTester familyConfig={familyConfig} />
+        )}
+      </main>
+
+      {/* Footer */}
+      <footer className="bg-white border-t border-gray-200 mt-16">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center text-gray-500">
+            <p>FamilyFlow - Making family coordination simple and efficient</p>
+            <p className="mt-2 text-sm">
+              Built with Next.js, TypeScript, and Tailwind CSS
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }
