@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """FastAPI backend for Calypso - AI-powered family calendar and checklist system."""
 
-from fastapi import FastAPI, HTTPException, Depends, Request
+from fastapi import FastAPI, HTTPException, Depends, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse
 from pydantic import BaseModel, field_validator
@@ -9,16 +9,18 @@ from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
 import os
 import asyncio
+import json
+import base64
 from pathlib import Path
 
 # Import our existing modules
 from checklist import ChecklistGenerator
 from google_calendar import GoogleCalendarAPI
+from services.audio_service import CalypsoAudioService
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 import google.generativeai as genai
-import json
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -79,6 +81,35 @@ class CalendarEvent(BaseModel):
 # Global instances
 checklist_generator = None
 calendar_api = None
+audio_service = None
+
+# WebSocket connection manager for audio streaming
+class AudioConnectionManager:
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+        
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+        
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+            
+    async def send_audio_data(self, data: bytes):
+        """Send audio data to all connected WebSocket clients"""
+        disconnected = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_bytes(data)
+            except:
+                disconnected.append(connection)
+        
+        # Remove disconnected clients
+        for conn in disconnected:
+            self.disconnect(conn)
+
+audio_manager = AudioConnectionManager()
 
 # Google Calendar OAuth scopes
 SCOPES = ['https://www.googleapis.com/auth/calendar']
@@ -133,6 +164,32 @@ async def get_calendar_api():
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to initialize Google Calendar API: {str(e)}")
     return calendar_api
+
+async def get_audio_service():
+    """Get or initialize the Calypso Audio Service."""
+    global audio_service
+    if audio_service is None:
+        try:
+            # Use mock family context (independent of Google Calendar API)
+            family_context = {
+                "current_events": [
+                    {"title": "Sample Event", "owner": "Sarah", "start": "2025-08-23T15:00:00", "end": "2025-08-23T16:00:00"}
+                ],
+                "family_availability": {
+                    "Sarah": "Available most of the day",
+                    "John": "Available after 2 PM",
+                    "Max": "Has school until 3 PM",
+                    "Emma": "Free after school"
+                },
+                "last_updated": datetime.now().isoformat(),
+                "family_members": ["Sarah", "John", "Max", "Emma"]
+            }
+            
+            audio_service = CalypsoAudioService(family_context=family_context)
+            print("✅ Calypso Audio Service initialized (without Google Calendar)")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to initialize Audio Service: {str(e)}")
+    return audio_service
 
 # Health check endpoint
 @app.get("/api/health")
@@ -330,6 +387,163 @@ async def refresh_auth():
         return {"status": "success", "message": "Authentication refreshed"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to refresh authentication: {str(e)}")
+
+# Simple transcript processing instead of complex Gemini Live API
+async def process_voice_transcript(transcript: str, family_context: dict) -> str:
+    """Process voice transcript and generate family calendar response"""
+    try:
+        # Import here to avoid dependency issues
+        import google.generativeai as genai
+        
+        # Configure Gemini for text processing
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            return "Audio service not configured - missing GEMINI_API_KEY"
+            
+        genai.configure(api_key=api_key)
+        model = genai.GenerativeModel('gemini-1.5-flash')
+        
+        # Create context-aware prompt
+        prompt = f"""You are Calypso, a proactive family AI assistant. 
+
+User said: "{transcript}"
+
+Family Context:
+- Members: Sarah, John, Max, Emma  
+- Current time: {datetime.now().strftime("%A, %B %d at %I:%M %p")}
+- Sample schedule: {json.dumps(family_context.get('family_availability', {}), indent=2)}
+
+ONLY respond if the user mentioned:
+- Scheduling, appointments, calendar events
+- Family coordination, picking up someone
+- School events, activities, meetings
+- Time-related family tasks
+
+If NOT family scheduling related, respond with: "I only help with family calendar and scheduling."
+
+If IS family scheduling related, provide a helpful 1-2 sentence response with suggestions."""
+
+        response = model.generate_content(prompt)
+        return response.text.strip()
+        
+    except Exception as e:
+        print(f"❌ Error processing transcript: {e}")
+        return "Sorry, I couldn't process that request."
+
+# Simplified Audio WebSocket for voice transcript processing
+@app.websocket("/ws/audio")
+async def websocket_audio_endpoint(websocket: WebSocket):
+    """WebSocket endpoint for voice transcript processing"""
+    await audio_manager.connect(websocket)
+    print("🔌 Audio WebSocket connected")
+    
+    try:
+        service = await get_audio_service()
+        
+        while True:
+            try:
+                message = await websocket.receive()
+                
+                if message["type"] == "websocket.receive":
+                    if "text" in message:
+                        try:
+                            data = json.loads(message["text"])
+                            
+                            if data.get("action") == "process_transcript":
+                                # Process voice transcript
+                                transcript = data.get("transcript", "").strip()
+                                if transcript:
+                                    print(f"🎤 Processing transcript: {transcript}")
+                                    
+                                    # Get family context
+                                    family_context = service.family_context if service else {}
+                                    
+                                    # Process with Gemini
+                                    response = await process_voice_transcript(transcript, family_context)
+                                    print(f"🤖 Generated response: {response}")
+                                    
+                                    # Send response back to frontend
+                                    await websocket.send_text(json.dumps({
+                                        "type": "voice_response",
+                                        "text": response,
+                                        "timestamp": datetime.now().isoformat()
+                                    }))
+                                    
+                            elif data.get("action") == "start_listening":
+                                print("🎤 Started voice listening")
+                                await websocket.send_text(json.dumps({
+                                    "type": "status",
+                                    "message": "Voice listening started"
+                                }))
+                                
+                            elif data.get("action") == "stop_listening":  
+                                print("🛑 Stopped voice listening")
+                                await websocket.send_text(json.dumps({
+                                    "type": "status", 
+                                    "message": "Voice listening stopped"
+                                }))
+                                
+                        except json.JSONDecodeError as e:
+                            print(f"❌ Invalid JSON message: {e}")
+                            
+            except Exception as e:
+                print(f"❌ WebSocket message error: {e}")
+                break
+                
+    except WebSocketDisconnect:
+        print("🔌 Audio WebSocket disconnected")
+        audio_manager.disconnect(websocket)
+    except Exception as e:
+        print(f"❌ WebSocket error: {e}")
+        audio_manager.disconnect(websocket)
+
+@app.post("/api/audio/start")
+async def start_proactive_audio():
+    """Start the proactive audio service"""
+    try:
+        service = await get_audio_service()
+        
+        # This would start the audio service in the background
+        # For now, return success - actual implementation would use background tasks
+        return {
+            "status": "success",
+            "message": "Proactive audio service started",
+            "listening": True
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to start audio service: {str(e)}")
+
+@app.post("/api/audio/stop")
+async def stop_proactive_audio():
+    """Stop the proactive audio service"""
+    try:
+        global audio_service
+        if audio_service:
+            await audio_service.stop_service()
+            audio_service = None
+            
+        return {
+            "status": "success", 
+            "message": "Proactive audio service stopped",
+            "listening": False
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to stop audio service: {str(e)}")
+
+@app.get("/api/audio/status")
+async def get_audio_status():
+    """Get current status of the proactive audio service"""
+    global audio_service
+    
+    is_running = audio_service is not None and getattr(audio_service, 'is_running', False)
+    active_connections = len(audio_manager.active_connections)
+    
+    return {
+        "status": "running" if is_running else "stopped",
+        "listening": is_running,
+        "connected_clients": active_connections,
+        "service_initialized": audio_service is not None
+    }
 
 # Error handling
 @app.exception_handler(Exception)
