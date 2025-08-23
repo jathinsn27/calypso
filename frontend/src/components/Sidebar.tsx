@@ -139,6 +139,31 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
       };
       
       setMessages(prev => [...prev, proactiveMessage]);
+      
+      // Speak the response aloud using browser TTS
+      if (isProactiveMode && 'speechSynthesis' in window) {
+        try {
+          // Cancel any ongoing speech
+          window.speechSynthesis.cancel();
+          
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.rate = 1.0;
+          utterance.pitch = 1.0;
+          utterance.volume = 1.0;
+          
+          utterance.onstart = () => console.log('🔊 Started reading Calypso response');
+          utterance.onend = () => console.log('🔊 Finished reading Calypso response');
+          utterance.onerror = (error) => console.error('🔊 TTS Error:', error);
+          
+          // Small delay to ensure UI updates first
+          setTimeout(() => {
+            window.speechSynthesis.speak(utterance);
+          }, 200);
+          
+        } catch (error) {
+          console.error('❌ Failed to speak response:', error);
+        }
+      }
     };
 
     audioWebSocket.current.onError = (error) => {

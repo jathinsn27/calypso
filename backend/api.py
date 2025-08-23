@@ -388,6 +388,30 @@ async def refresh_auth():
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to refresh authentication: {str(e)}")
 
+# Generate audio response using Gemini text-to-speech
+async def generate_voice_response(text: str) -> bytes:
+    """Generate voice response using Gemini text-to-speech"""
+    try:
+        # Import here to avoid dependency issues
+        import google.generativeai as genai
+        
+        # Configure Gemini for text-to-speech
+        api_key = os.environ.get("GEMINI_API_KEY")
+        if not api_key:
+            print("⚠️  GEMINI_API_KEY not available for TTS")
+            return b""
+            
+        genai.configure(api_key=api_key)
+        
+        # Use Gemini's text-to-speech capabilities
+        # Note: This is a placeholder - actual Gemini TTS API integration would go here
+        # For now, we'll return the text and handle TTS on frontend
+        return text.encode('utf-8')
+        
+    except Exception as e:
+        print(f"❌ Error generating voice response: {e}")
+        return b""
+
 # Simple transcript processing instead of complex Gemini Live API
 async def process_voice_transcript(transcript: str, family_context: dict) -> str:
     """Process voice transcript and generate family calendar response"""
@@ -419,7 +443,7 @@ ONLY respond if the user mentioned:
 - School events, activities, meetings
 - Time-related family tasks
 
-If NOT family scheduling related, respond with: "I only help with family calendar and scheduling."
+If NOT family scheduling related, respond with: "SILENCE"
 
 If IS family scheduling related, provide a helpful 1-2 sentence response with suggestions."""
 
@@ -462,12 +486,16 @@ async def websocket_audio_endpoint(websocket: WebSocket):
                                     response = await process_voice_transcript(transcript, family_context)
                                     print(f"🤖 Generated response: {response}")
                                     
-                                    # Send response back to frontend
-                                    await websocket.send_text(json.dumps({
-                                        "type": "voice_response",
-                                        "text": response,
-                                        "timestamp": datetime.now().isoformat()
-                                    }))
+                                    # Only send response if it's not SILENCE (irrelevant topics)
+                                    if response.strip() != "SILENCE":
+                                        # Send response back to frontend
+                                        await websocket.send_text(json.dumps({
+                                            "type": "voice_response",
+                                            "text": response,
+                                            "timestamp": datetime.now().isoformat()
+                                        }))
+                                    else:
+                                        print("🤫 Staying silent - non-relevant topic detected")
                                     
                             elif data.get("action") == "start_listening":
                                 print("🎤 Started voice listening")
