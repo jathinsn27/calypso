@@ -24,3 +24,13 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Ensure form inputs have proper text visibility */
+input, select, textarea {
+  color: #111827 !important; /* text-gray-900 */
+}
+
+/* Ensure form inputs have proper placeholder visibility */
+input::placeholder, textarea::placeholder {
+  color: #6b7280 !important; /* text-gray-500 */
+}
