@@ -1,303 +1,314 @@
-"""Main entry point for FamilyFlow system"""
+#!/usr/bin/env python3
+"""
+FamilyFlow Main Entry Point
 
-import asyncio
-from datetime import datetime, timedelta
-from coordinator import FamilyFlowCoordinator
-from models import ScheduleChange, Location, ActivityStatus
-from config import Config
+Demonstrates the refactored architecture with clean separation of concerns.
+"""
 
-async def main():
-    """Main function to demonstrate FamilyFlow system"""
-    
-    print("=" * 50)
-    print("FamilyFlow - Emergency Pick-up Coordination System")
-    print("=" * 50)
-    
-    # Family configuration
-    family_config = {
-        'family_name': 'Johnson',
-        'children': ['Maya', 'Alex'],
-        'parents': ['Mom', 'Dad'],
-        'guardians': ['Grandma'],
-        'preferences': {
-            'max_travel_time': 30,
-            'preferred_pickup_buffer': 10,
-            'allow_automated_decisions': True,
-            'require_confirmation': True
-        }
-    }
-    
-    # Initialize coordinator
-    coordinator = FamilyFlowCoordinator(family_config)
-    
-    print(f"\nFamily: {family_config['family_name']}")
-    print(f"Children: {', '.join(family_config['children'])}")
-    print(f"Parents: {', '.join(family_config['parents'])}")
-    print("-" * 50)
-    
-    # Simulate a schedule change scenario
-    print("\n🚨 SCENARIO: Maya's soccer practice is suddenly canceled")
-    print("Time: 3:00 PM (30 minutes before pickup)")
-    print("-" * 50)
-    
-    # Create schedule change event
-    schedule_change = ScheduleChange(
-        activity_id="soccer_practice_001",
-        change_type="cancellation",
-        original_time=datetime.now() + timedelta(minutes=30),
-        original_location=Location(
-            name="City Sports Complex",
-            address="123 Sports Ave",
-            latitude=37.7749,
-            longitude=-122.4194
-        ),
-        reason="Weather conditions - heavy rain",
-        reported_by="child_maya",
-        timestamp=datetime.now()
+import sys
+from pathlib import Path
+
+# Add backend to path
+backend_path = Path(__file__).parent / "backend"
+sys.path.insert(0, str(backend_path))
+
+from backend.config import FamilyConfigManager
+from backend.core import FamilyCoordinator, ScenarioEngine
+from backend.models.family import Family, Parent, Child, Activity
+from backend.models.family import WorkSchedule, PickupPreference
+
+
+def create_sample_family() -> Family:
+    """Create a sample family for demonstration."""
+    # Create parents
+    sarah = Parent(
+        name="Sarah",
+        work_schedule=WorkSchedule.STANDARD_9_5,
+        pickup_preference=PickupPreference.AFTER_WORK,
+        work_location="Downtown Office"
     )
     
-    # Handle the schedule change
-    print("\n📱 Child Agent: 'Soccer practice canceled due to rain'")
-    print("🤖 Coordinator: Processing schedule change...")
+    mike = Parent(
+        name="Mike",
+        work_schedule=WorkSchedule.FLEXIBLE,
+        pickup_preference=PickupPreference.ANYTIME,
+        work_location="Home Office"
+    )
     
-    try:
-        # Process coordination
-        response = await coordinator.handle_schedule_change(schedule_change)
-        
-        print("\n✅ Coordination Complete!")
-        print("-" * 50)
-        
-        if response.proposed_arrangement:
-            arrangement = response.proposed_arrangement
-            print(f"📋 Arrangement Details:")
-            print(f"   • Assigned to: {arrangement.assigned_to}")
-            print(f"   • Pickup time: {arrangement.pickup_time.strftime('%I:%M %p')}")
-            print(f"   • Location: {arrangement.pickup_location.name}")
-            print(f"   • Estimated travel time: {arrangement.estimated_travel_time} minutes")
-            print(f"   • Confirmed: {'Yes' if arrangement.confirmed else 'Pending'}")
-            print(f"   • Confidence: {response.confidence_score * 100:.0f}%")
-            
-            if arrangement.backup_options:
-                print(f"   • Backup options: {', '.join(arrangement.backup_options)}")
-        else:
-            print("⚠️ Unable to arrange pickup automatically")
-            print(f"   Reason: {response.reasoning}")
-    
-    except Exception as e:
-        print(f"\n❌ Error during coordination: {e}")
-    
-    print("\n" + "=" * 50)
-    print("Demonstration Complete")
-    print("=" * 50)
-
-async def simulate_multiple_scenarios():
-    """Simulate multiple coordination scenarios"""
-    
-    print("\n" + "=" * 50)
-    print("Running Multiple Scenarios")
-    print("=" * 50)
-    
-    family_config = {
-        'family_name': 'Smith',
-        'children': ['Emma', 'Oliver', 'Sophia'],
-        'parents': ['Sarah', 'John'],
-        'guardians': [],
-        'preferences': {
-            'max_travel_time': 25,
-            'preferred_pickup_buffer': 15,
-            'allow_automated_decisions': False,
-            'require_confirmation': True
-        }
-    }
-    
-    coordinator = FamilyFlowCoordinator(family_config)
-    
-    scenarios = [
-        {
-            'name': 'Morning Practice Cancellation',
-            'child': 'Emma',
-            'activity': 'swimming_practice',
-            'time_until': 45,  # minutes
-            'reason': 'Pool maintenance'
-        },
-        {
-            'name': 'After-school Activity Delay',
-            'child': 'Oliver',
-            'activity': 'chess_club',
-            'time_until': 60,
-            'reason': 'Teacher running late'
-        },
-        {
-            'name': 'Emergency Early Dismissal',
-            'child': 'Sophia',
-            'activity': 'school',
-            'time_until': 15,  # Urgent!
-            'reason': 'Power outage at school'
-        }
+    # Create children with activities
+    emma_activities = [
+        Activity(
+            name="Soccer",
+            day="Tuesday",
+            time="16:00-17:00",
+            location="Community Park",
+            duration="1 hour",
+            cancellation_probability=0.1
+        ),
+        Activity(
+            name="Piano",
+            day="Thursday",
+            time="15:30-16:30",
+            location="Music School",
+            duration="1 hour",
+            cancellation_probability=0.05
+        )
     ]
     
-    for i, scenario in enumerate(scenarios, 1):
-        print(f"\n{'='*30}")
-        print(f"Scenario {i}: {scenario['name']}")
-        print(f"Child: {scenario['child']}")
-        print(f"Time until pickup: {scenario['time_until']} minutes")
-        print(f"Reason: {scenario['reason']}")
-        print(f"{'='*30}")
-        
-        change = ScheduleChange(
-            activity_id=f"{scenario['activity']}_{i:03d}",
-            change_type="cancellation" if scenario['time_until'] < 30 else "delay",
-            original_time=datetime.now() + timedelta(minutes=scenario['time_until']),
-            original_location=Location(name=f"{scenario['child']}'s Activity Location"),
-            reason=scenario['reason'],
-            reported_by=f"child_{scenario['child'].lower()}",
-            timestamp=datetime.now()
-        )
-        
-        try:
-            response = await coordinator.handle_schedule_change(change)
-            
-            if response.proposed_arrangement:
-                print(f"✅ Pickup arranged: {response.proposed_arrangement.assigned_to}")
-                print(f"   Confidence: {response.confidence_score * 100:.0f}%")
-            else:
-                print(f"⚠️ Manual intervention needed: {response.reasoning}")
-        
-        except Exception as e:
-            print(f"❌ Error: {e}")
-        
-        # Small delay between scenarios
-        await asyncio.sleep(1)
-    
-    print("\n" + "=" * 50)
-    print("All Scenarios Complete")
-    print("=" * 50)
-
-def run_interactive_demo():
-    """Run an interactive demonstration"""
-    print("\n" + "=" * 50)
-    print("FamilyFlow Interactive Demo")
-    print("=" * 50)
-    
-    # Get family information
-    print("\nLet's set up your family:")
-    family_name = input("Family name: ") or "TestFamily"
-    
-    children = []
-    print("\nEnter children's names (press Enter when done):")
-    while True:
-        child = input(f"Child {len(children) + 1}: ")
-        if not child:
-            break
-        children.append(child)
-    
-    if not children:
-        children = ['Child1']
-    
-    parents = []
-    print("\nEnter parents' names (press Enter when done):")
-    while True:
-        parent = input(f"Parent {len(parents) + 1}: ")
-        if not parent:
-            break
-        parents.append(parent)
-    
-    if not parents:
-        parents = ['Parent1', 'Parent2']
-    
-    family_config = {
-        'family_name': family_name,
-        'children': children,
-        'parents': parents,
-        'guardians': [],
-        'preferences': Config.DEFAULT_PREFERENCES
-    }
-    
-    print("\n" + "-" * 50)
-    print("Family Configuration:")
-    print(f"  Family: {family_name}")
-    print(f"  Children: {', '.join(children)}")
-    print(f"  Parents: {', '.join(parents)}")
-    print("-" * 50)
-    
-    # Simulate an event
-    print("\nSelect a scenario:")
-    print("1. Activity cancellation (urgent)")
-    print("2. Schedule delay (routine)")
-    print("3. Location change")
-    
-    choice = input("\nChoice (1-3): ") or "1"
-    
-    child_name = children[0]
-    
-    if choice == "1":
-        change_type = "cancellation"
-        reason = "Activity canceled unexpectedly"
-        time_delta = 20
-    elif choice == "2":
-        change_type = "delay"
-        reason = "Activity delayed by 30 minutes"
-        time_delta = 60
-    else:
-        change_type = "location_change"
-        reason = "Activity moved to different location"
-        time_delta = 45
-    
-    print(f"\n🚨 Simulating: {child_name}'s activity {change_type}")
-    print(f"   Reason: {reason}")
-    print(f"   Time until pickup: {time_delta} minutes")
-    
-    # Create and run coordinator
-    coordinator = FamilyFlowCoordinator(family_config)
-    
-    schedule_change = ScheduleChange(
-        activity_id="activity_001",
-        change_type=change_type,
-        original_time=datetime.now() + timedelta(minutes=time_delta),
-        original_location=Location(name="Activity Center"),
-        reason=reason,
-        reported_by=f"child_{child_name.lower()}",
-        timestamp=datetime.now()
+    emma = Child(
+        name="Emma",
+        age=10,
+        activities=emma_activities,
+        preferred_pickup_parent="Sarah",
+        special_needs=None
     )
     
-    # Run async coordination
-    response = asyncio.run(coordinator.handle_schedule_change(schedule_change))
+    jake_activities = [
+        Activity(
+            name="Swimming",
+            day="Wednesday",
+            time="17:00-18:00",
+            location="Aquatic Center",
+            duration="1 hour",
+            cancellation_probability=0.08
+        )
+    ]
     
-    print("\n" + "=" * 50)
-    print("Coordination Result:")
+    jake = Child(
+        name="Jake",
+        age=8,
+        activities=jake_activities,
+        preferred_pickup_parent="Mike",
+        special_needs=None
+    )
+    
+    # Create family
+    family = Family(
+        family_id="sarah_mike_family",
+        family_name="The Sarah & Mike Family",
+        parents=[sarah, mike],
+        children=[emma, jake],
+        preferences={
+            "coordination_time_limit": 3,
+            "prefer_child_preferences": True,
+            "optimize_travel_time": True,
+            "emergency_response_time": 2
+        }
+    )
+    
+    return family
+
+
+def demonstrate_coordination(family: Family):
+    """Demonstrate the coordination engine."""
+    print("\n🎯 **Family Coordination Demo**")
     print("=" * 50)
     
-    if response.proposed_arrangement:
-        arr = response.proposed_arrangement
-        print(f"✅ Success! Pickup arranged")
-        print(f"   • Assigned to: {arr.assigned_to}")
-        print(f"   • Pickup time: {arr.pickup_time.strftime('%I:%M %p')}")
-        print(f"   • Confidence: {response.confidence_score * 100:.0f}%")
+    # Initialize coordinator
+    coordinator = FamilyCoordinator(family)
+    
+    # Show family status
+    status = coordinator.get_family_status()
+    print(f"Family: {status['family_name']}")
+    print(f"Children: {status['total_children']}")
+    print(f"Activities: {status['total_activities']}")
+    print(f"Parent Availability:")
+    for parent_name, parent_info in status['parent_availability'].items():
+        print(f"  {parent_name}: Score {parent_info['availability_score']}/10")
+    
+    # Create a pickup request
+    print("\n📞 **Creating Pickup Request**")
+    request = coordinator.create_pickup_request(
+        child_name="Emma",
+        activity_name="Soccer",
+        pickup_time="16:00",
+        pickup_day="Tuesday",
+        location="Community Park",
+        reason="cancelled due to weather",
+        urgency="medium"
+    )
+    
+    print(f"Request created: {request.request_id}")
+    print(f"Type: {request.request_type.value}")
+    print(f"Priority: {request.priority.value}")
+    print(f"Status: {request.status.value}")
+    
+    # Get optimal pickup assignment
+    print("\n🤔 **Determining Optimal Pickup Assignment**")
+    assigned_parent, reasoning = coordinator.get_optimal_pickup_assignment(
+        child_name="Emma",
+        activity_name="Soccer",
+        pickup_time="16:00",
+        pickup_day="Tuesday"
+    )
+    
+    print(f"Assigned Parent: {assigned_parent}")
+    print(f"Reasoning: {reasoning}")
+    
+    # Process coordination request
+    print("\n✅ **Processing Coordination Request**")
+    result = coordinator.process_coordination_request(
+        request_id=request.request_id,
+        assigned_parent=assigned_parent,
+        reasoning=reasoning,
+        messages={
+            assigned_parent: f"I'll pick up Emma from Soccer at 16:00.",
+            "Coordinator": f"Pickup assigned to {assigned_parent} based on availability."
+        }
+    )
+    
+    print(f"Coordination completed in {result.coordination_time} seconds")
+    print(f"Efficiency score: {result.get_efficiency_score()}/10")
+    
+    # Show coordination history
+    print("\n📚 **Coordination History**")
+    history = coordinator.get_coordination_history()
+    for session in history:
+        print(f"Session: {session['session_id']}")
+        print(f"  Type: {session['request_type']}")
+        print(f"  Status: {session['status']}")
+        print(f"  Completed: {session['is_complete']}")
+
+
+def demonstrate_scenarios(family: Family):
+    """Demonstrate the scenario engine."""
+    print("\n🧪 **Scenario Testing Demo**")
+    print("=" * 50)
+    
+    # Initialize scenario engine
+    engine = ScenarioEngine(family)
+    
+    # Create progressive scenarios
+    scenarios = engine.create_progressive_scenarios()
+    print(f"Created {len(scenarios)} progressive scenarios:")
+    
+    for scenario in scenarios:
+        print(f"\n📋 **{scenario.name}**")
+        print(f"  Week: {scenario.week}")
+        print(f"  Complexity: {scenario.complexity.value}")
+        print(f"  Description: {scenario.description}")
+        
+        # Validate scenario
+        if scenario.validate_setup(family):
+            print(f"  ✅ Valid for current family configuration")
+        else:
+            print(f"  ❌ Not valid for current family configuration")
+    
+    # Execute single scenario
+    print("\n🚀 **Executing Single Scenario**")
+    if scenarios:
+        scenario = scenarios[0]  # First scenario
+        result = engine.execute_scenario(scenario)
+        
+        print(f"Scenario: {result.scenario_name}")
+        print(f"Status: {result.status.value}")
+        print(f"Execution time: {result.execution_time:.2f} seconds")
+        
+        if result.is_successful():
+            print(f"✅ Successfully executed")
+            if result.result:
+                print(f"Result: {result.result}")
+        else:
+            print(f"❌ Failed: {result.error}")
+    
+    # Run all scenarios
+    print("\n🏃‍♂️ **Running All Scenarios**")
+    all_results = engine.run_all_scenarios()
+    
+    print(f"Executed {len(all_results)} scenarios")
+    successful = [r for r in all_results if r.is_successful()]
+    print(f"Successful: {len(successful)}")
+    print(f"Failed: {len(all_results) - len(successful)}")
+    
+    # Show scenario summary
+    summary = engine.get_scenario_summary()
+    print(f"\n📊 **Scenario Summary**")
+    print(f"Success rate: {summary['success_rate']:.1f}%")
+    print(f"Average execution time: {summary['average_execution_time']:.2f} seconds")
+    
+    for complexity, count in summary['complexity_distribution'].items():
+        print(f"{complexity}: {count} scenarios")
+
+
+def demonstrate_config_management():
+    """Demonstrate configuration management."""
+    print("\n⚙️ **Configuration Management Demo**")
+    print("=" * 50)
+    
+    # Initialize config manager
+    config_manager = FamilyConfigManager()
+    
+    # Create sample family
+    family = create_sample_family()
+    
+    # Save configuration
+    print("💾 **Saving Family Configuration**")
+    if config_manager.save_family_config(family, "yaml"):
+        print(f"✅ Configuration saved as {family.family_id}.yaml")
     else:
-        print(f"⚠️ Manual coordination needed")
-        print(f"   • Reason: {response.reasoning}")
+        print("❌ Failed to save configuration")
+    
+    # List configurations
+    print("\n📁 **Available Configurations**")
+    configs = config_manager.list_family_configs()
+    if configs:
+        for config_id in configs:
+            print(f"  - {config_id}")
+    else:
+        print("  No configurations found")
+    
+    # Load configuration
+    print("\n📂 **Loading Family Configuration**")
+    loaded_family = config_manager.load_family_config(family.family_id)
+    if loaded_family:
+        print(f"✅ Configuration loaded successfully")
+        print(f"Family: {loaded_family.family_name}")
+        print(f"Parents: {[p.name for p in loaded_family.parents]}")
+        print(f"Children: {[c.name for c in loaded_family.children]}")
+    else:
+        print("❌ Failed to load configuration")
+
+
+def main():
+    """Main entry point demonstrating the refactored architecture."""
+    print("🏗️ **FamilyFlow Refactored Architecture Demo**")
+    print("=" * 60)
+    print("This demo showcases the clean, maintainable codebase structure")
+    print("with clear separation of concerns between backend and frontend.")
+    
+    try:
+        # Create sample family
+        print("\n👨‍👩‍👧‍👦 **Creating Sample Family**")
+        family = create_sample_family()
+        print(f"✅ Created family: {family.family_name}")
+        print(f"   Parents: {[p.name for p in family.parents]}")
+        print(f"   Children: {[c.name for c in family.children]}")
+        
+        # Demonstrate coordination
+        demonstrate_coordination(family)
+        
+        # Demonstrate scenarios
+        demonstrate_scenarios(family)
+        
+        # Demonstrate config management
+        demonstrate_config_management()
+        
+        print("\n🎉 **Demo Completed Successfully!**")
+        print("\n🏗️ **Architecture Benefits Demonstrated:**")
+        print("✅ Clean separation of concerns")
+        print("✅ Type-safe data models")
+        print("✅ Comprehensive error handling")
+        print("✅ Easy to test and extend")
+        print("✅ Clear API interfaces")
+        print("✅ Maintainable code structure")
+        
+    except Exception as e:
+        print(f"\n❌ **Demo failed with error:** {e}")
+        print("This indicates an issue with the refactored architecture.")
+        return 1
+    
+    return 0
+
 
 if __name__ == "__main__":
-    # Check configuration
-    if not Config.validate_config():
-        print("\n⚠️ Warning: Missing configuration values")
-        print("Please set up your .env file with:")
-        print("  - OPENAI_API_KEY")
-        print("  - CONVEX_URL")
-        print("  - CONVEX_DEPLOY_KEY (optional)")
-        print("\nContinuing with demo mode...\n")
-    
-    # Run main demonstration
-    print("\nSelect demo mode:")
-    print("1. Basic demonstration")
-    print("2. Multiple scenarios")
-    print("3. Interactive demo")
-    
-    choice = input("\nChoice (1-3): ") or "1"
-    
-    if choice == "1":
-        asyncio.run(main())
-    elif choice == "2":
-        asyncio.run(simulate_multiple_scenarios())
-    else:
-        run_interactive_demo()
+    sys.exit(main())
