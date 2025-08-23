@@ -1,0 +1,12 @@
+# Simplified dependencies for Python 3.9 compatibility
+fastapi>=0.95.0
+uvicorn[standard]>=0.20.0
+python-dotenv>=0.19.0
+pydantic>=1.10.0
+requests>=2.28.0
+
+# Optional: For enhanced features
+python-multipart>=0.0.6
+aiofiles>=23.0.0
+python-dateutil>=2.8.2
+pytz>=2021.1
