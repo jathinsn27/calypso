@@ -5,6 +5,7 @@ import { CalendarView } from '@/components/CalendarView';
 import { DayView } from '@/components/DayView';
 import { EventDetailPopover } from '@/components/EventDetailPopover';
 import { CalendarSync } from '@/components/CalendarSync';
+import { AgentTestPanel } from '@/components/AgentTestPanel';
 import { UserProvider } from '@/contexts/UserContext';
 import type { CalendarEvent, ViewMode, AnimationDirection } from '@/types';
 import { FAMILY_MEMBERS, INITIAL_EVENTS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '@/constants';
@@ -170,6 +171,9 @@ const App: React.FC = () => {
         onClose={() => setIsCalendarSyncOpen(false)}
         onEventsImported={handleImportEvents}
       />
+      
+      {/* Agent Test Panel */}
+      <AgentTestPanel />
       </div>
     </UserProvider>
   );
