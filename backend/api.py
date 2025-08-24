@@ -20,6 +20,9 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 import google.generativeai as genai
 import json
 
+# Import email router
+from routers.email import router as email_router
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Calypso API",
@@ -35,6 +38,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include email router
+app.include_router(email_router, prefix="/api")
 
 # Pydantic models for API requests/responses
 class ChecklistRequest(BaseModel):
@@ -285,6 +291,62 @@ Family members available: Sarah, John, Max, Emma"""
             required_fields = ['assignedPerson', 'taskTitle', 'startTime', 'endTime', 'reasoning']
             if not all(field in result for field in required_fields):
                 raise ValueError("Missing required fields in AI response")
+            
+            # Always send email confirmation when event is scheduled
+            try:
+                from services.email_service import FamilyEmailService, FamilyMember
+                
+                email_service = FamilyEmailService()
+                
+                # Map assigned person to family member
+                person_mapping = {
+                    'Sarah': FamilyMember.MOM,
+                    'Sarah (Mom)': FamilyMember.MOM,
+                    'Mom': FamilyMember.MOM,
+                    'Mike': FamilyMember.DAD,
+                    'Mike (Dad)': FamilyMember.DAD,
+                    'Dad': FamilyMember.DAD,
+                    'Emma': FamilyMember.EMMA,
+                    'Alex': FamilyMember.ALEX,
+                }
+                
+                assigned_member = person_mapping.get(result['assignedPerson'])
+                if assigned_member:
+                    event_time = datetime.fromisoformat(result['startTime'])
+                    end_time = datetime.fromisoformat(result['endTime'])
+                    
+                    # Create detailed event information for email
+                    event_details = {
+                        'reasoning': result['reasoning'],
+                        'start_time': event_time.strftime('%A, %B %d, %Y at %I:%M %p'),
+                        'end_time': end_time.strftime('%I:%M %p'),
+                        'duration': f"{int((end_time - event_time).total_seconds() / 60)} minutes",
+                        'scheduled_by': 'Calypso AI Assistant'
+                    }
+                    
+                    # Send comprehensive email notification to all family members
+                    notification_results = email_service.notify_all_about_event(
+                        event_title=result['taskTitle'],
+                        event_time=event_time,
+                        assigned_member=assigned_member,
+                        event_details=event_details
+                    )
+                    
+                    # Log results
+                    successful_notifications = sum(1 for success in notification_results.values() if success)
+                    total_members = len(notification_results)
+                    
+                    print(f"📧 Email confirmations sent: {successful_notifications}/{total_members} family members notified")
+                    print(f"🎯 Event scheduled: {result['taskTitle']} → {result['assignedPerson']}")
+                    
+                    # Add email confirmation status to the response
+                    result['email_notifications_sent'] = successful_notifications
+                    result['email_status'] = 'sent' if successful_notifications > 0 else 'failed'
+                    
+            except Exception as email_error:
+                print(f"⚠️ Email confirmation failed (event still scheduled): {email_error}")
+                result['email_notifications_sent'] = 0
+                result['email_status'] = 'error'
             
             return result
             

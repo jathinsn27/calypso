@@ -89,4 +89,67 @@ export const refreshAuth = async () => {
   return response.data;
 };
 
+// Email service interfaces
+export interface EmailSummary {
+  member: string;
+  date: string;
+  unread_count: number;
+  urgent_items: string[];
+  calendar_related: Array<{[key: string]: any}>;
+  summary_text: string;
+}
+
+export interface EmailNotificationRequest {
+  member: string;
+  event_title: string;
+  event_time: string;
+  event_details?: {[key: string]: any};
+}
+
+// Email API functions
+export const getEmailServiceStatus = async () => {
+  const response = await api.get('/email/');
+  return response.data;
+};
+
+export const sendCalendarNotification = async (request: EmailNotificationRequest) => {
+  const response = await api.post('/email/notify/calendar', request);
+  return response.data;
+};
+
+export const notifyAllFamilyMembers = async (
+  event_title: string,
+  event_time: string,
+  assigned_member: string,
+  event_details?: {[key: string]: any}
+) => {
+  const response = await api.post('/email/notify/all', {
+    event_title,
+    event_time,
+    assigned_member,
+    event_details
+  });
+  return response.data;
+};
+
+export const getMemberEmailSummary = async (member: string): Promise<EmailSummary> => {
+  const response = await api.get(`/email/summary/${member}`);
+  return response.data;
+};
+
+export const getAllFamilyEmailSummaries = async () => {
+  const response = await api.get('/email/summary/all');
+  return response.data;
+};
+
+export const getMemberEmails = async (member: string, limit: number = 20) => {
+  const response = await api.get(`/email/emails/${member}?limit=${limit}`);
+  return response.data;
+};
+
+export const testEmailNotification = async () => {
+  const response = await api.post('/email/test/notification');
+  return response.data;
+};
+
 export default api;

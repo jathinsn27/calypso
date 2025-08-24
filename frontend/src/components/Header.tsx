@@ -13,6 +13,7 @@ interface HeaderProps {
   animationDirection: AnimationDirection;
   onOpenCalendarSync?: () => void;
   onAddEvent?: () => void;
+  onOpenEmailPanel?: () => void;
   isSidebarCollapsed: boolean;
   onToggleSidebar: () => void;
 }
@@ -25,6 +26,7 @@ export const Header: React.FC<HeaderProps> = ({
   animationDirection,
   onOpenCalendarSync,
   onAddEvent,
+  onOpenEmailPanel,
   isSidebarCollapsed,
   onToggleSidebar
 }) => {
@@ -90,6 +92,15 @@ export const Header: React.FC<HeaderProps> = ({
             title="Add New Event"
           >
             + Add Event
+          </button>
+        )}
+        {onOpenEmailPanel && (
+          <button 
+            onClick={onOpenEmailPanel} 
+            className="border border-purple-200 bg-purple-50 text-purple-700 px-3 py-1.5 rounded-lg text-sm hover:bg-purple-100 hover:border-purple-300 transition-colors"
+            title="Family Email Center"
+          >
+            📧 Email Center
           </button>
         )}
         <div className="flex items-center space-x-1">

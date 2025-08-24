@@ -57,7 +57,10 @@ if [ ! -f "requirements_api.txt" ]; then
 else
     # Install backend dependencies if needed
     echo "📦 Checking backend dependencies..."
-    python3 -m pip install -q -r requirements_api.txt 2>/dev/null
+    python3 -m pip install -q -r requirements_api.txt 2>/dev/null || {
+        echo "⚠️  Some dependencies may be missing. Installing from requirements.txt..."
+        python3 -m pip install -q -r requirements.txt 2>/dev/null
+    }
 fi
 
 # Start backend in background

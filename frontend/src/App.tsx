@@ -7,6 +7,7 @@ import { EventDetailPopover } from '@/components/EventDetailPopover';
 import { CalendarSync } from '@/components/CalendarSync';
 import { AgentTestPanel } from '@/components/AgentTestPanel';
 import { AddEventModal } from '@/components/AddEventModal';
+import { EmailPanel } from '@/components/EmailPanel';
 import { UserProvider } from '@/contexts/UserContext';
 import type { CalendarEvent, ViewMode, AnimationDirection } from '@/types';
 import { FAMILY_MEMBERS, INITIAL_EVENTS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '@/constants';
@@ -26,6 +27,7 @@ const App: React.FC = () => {
   const [selectedEvent, setSelectedEvent] = useState<{event: CalendarEvent, target: HTMLElement} | null>(null);
   const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
   const [isAddEventModalOpen, setIsAddEventModalOpen] = useState(false);
+  const [isEmailPanelOpen, setIsEmailPanelOpen] = useState(false);
   
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -200,6 +202,7 @@ const App: React.FC = () => {
             animationDirection={animationDirection}
             onOpenCalendarSync={() => setIsCalendarSyncOpen(true)}
             onAddEvent={() => setIsAddEventModalOpen(true)}
+            onOpenEmailPanel={() => setIsEmailPanelOpen(true)}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}
           />
@@ -246,6 +249,12 @@ const App: React.FC = () => {
         onClose={() => setIsAddEventModalOpen(false)}
         onAddEvent={handleAddEvent}
         initialDate={currentDate}
+      />
+
+      <EmailPanel
+        isOpen={isEmailPanelOpen}
+        onClose={() => setIsEmailPanelOpen(false)}
+        familyMembers={FAMILY_MEMBERS}
       />
       
       {/* Agent Test Panel */}

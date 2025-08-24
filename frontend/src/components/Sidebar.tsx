@@ -208,15 +208,30 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
 
       const result = await assignTask(userPrompt, allCalendars, currentDate);
       
-      // Log the agent decision process
+      // Log the agent decision process and email confirmations
       if (onAgentActivity) {
         onAgentActivity(`🤖 Agent orchestrator decision complete`, result);
+        
+        // Log email confirmation status
+        if (result.email_status === 'sent') {
+          onAgentActivity(`📧 Email confirmations sent to ${result.email_notifications_sent || 'all'} family members`);
+        } else if (result.email_status === 'error') {
+          onAgentActivity(`⚠️ Email confirmations failed (event still scheduled)`);
+        }
       }
       
       // Enhanced response for scheduling requests
       let responseContent = result.reasoning;
       if (isSchedulingRequest && result.assignedPerson && result.startTime && result.endTime) {
         responseContent += `\n\n📅 **Calendar Event Created:**\n• ${result.taskTitle}\n• ${result.assignedPerson}\n• ${new Date(result.startTime).toLocaleString()} - ${new Date(result.endTime).toLocaleString()}`;
+        
+        // Add email confirmation status to the response
+        if (result.email_status === 'sent') {
+          const emailCount = result.email_notifications_sent || 4;
+          responseContent += `\n\n📧 **Email Confirmations Sent:**\n• ${emailCount} family members notified via AgentMail\n• Check your emails for detailed event information`;
+        } else if (result.email_status === 'error') {
+          responseContent += `\n\n⚠️ **Email Status:**\nEvent scheduled but email confirmations failed`;
+        }
       }
       
       const assistantMessage: ChatMessage = { 
