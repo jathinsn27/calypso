@@ -12,6 +12,7 @@ interface HeaderProps {
   onViewChange: (view: ViewMode) => void;
   animationDirection: AnimationDirection;
   onOpenCalendarSync?: () => void;
+  onAddEvent?: () => void;
   isSidebarCollapsed: boolean;
   onToggleSidebar: () => void;
 }
@@ -23,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
   onViewChange, 
   animationDirection,
   onOpenCalendarSync,
+  onAddEvent,
   isSidebarCollapsed,
   onToggleSidebar
 }) => {
@@ -79,6 +81,15 @@ export const Header: React.FC<HeaderProps> = ({
             title="Sync with Google Calendar"
           >
             <CalendarIcon className="w-4 h-4" />
+          </button>
+        )}
+        {onAddEvent && (
+          <button 
+            onClick={onAddEvent} 
+            className="border border-blue-200 bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg text-sm hover:bg-blue-100 hover:border-blue-300 transition-colors"
+            title="Add New Event"
+          >
+            + Add Event
           </button>
         )}
         <div className="flex items-center space-x-1">

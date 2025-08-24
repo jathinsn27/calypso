@@ -6,6 +6,7 @@ import { DayView } from '@/components/DayView';
 import { EventDetailPopover } from '@/components/EventDetailPopover';
 import { CalendarSync } from '@/components/CalendarSync';
 import { AgentTestPanel } from '@/components/AgentTestPanel';
+import { AddEventModal } from '@/components/AddEventModal';
 import { UserProvider } from '@/contexts/UserContext';
 import type { CalendarEvent, ViewMode, AnimationDirection } from '@/types';
 import { FAMILY_MEMBERS, INITIAL_EVENTS, MIN_SIDEBAR_WIDTH, MAX_SIDEBAR_WIDTH, DEFAULT_SIDEBAR_WIDTH } from '@/constants';
@@ -24,9 +25,13 @@ const App: React.FC = () => {
   
   const [selectedEvent, setSelectedEvent] = useState<{event: CalendarEvent, target: HTMLElement} | null>(null);
   const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
+  const [isAddEventModalOpen, setIsAddEventModalOpen] = useState(false);
   
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  
+  // Agent System Panel state
+  const [isAgentPanelHidden, setIsAgentPanelHidden] = useState(false);
 
   const mainContentRef = useRef<HTMLElement>(null);
 
@@ -85,9 +90,68 @@ const App: React.FC = () => {
     setEvents(prev => [...prev, event]);
   }, []);
 
+  const handleUpdateEvent = useCallback((updatedEvent: CalendarEvent) => {
+    setEvents(prev => prev.map(event => 
+      event.id === updatedEvent.id ? updatedEvent : event
+    ));
+  }, []);
+
+  const handleDeleteEvent = useCallback((eventId: string) => {
+    setEvents(prev => prev.filter(event => event.id !== eventId));
+  }, []);
+
   const toggleSidebar = useCallback(() => {
     setIsSidebarCollapsed(prev => !prev);
   }, []);
+
+  const [agentMessages, setAgentMessages] = useState<any[]>([]);
+  const [agentLogs, setAgentLogs] = useState<string[]>([]);
+
+  const addAgentLog = useCallback((message: string) => {
+    const timestamp = new Date().toLocaleTimeString();
+    setAgentLogs(prev => [...prev.slice(-50), `[${timestamp}] ${message}`]);
+  }, []);
+
+  const handleAgentChatMessage = useCallback((message: string, agentData?: any) => {
+    // Add agent message to the state to be passed to sidebar
+    const agentMessage = {
+      id: `agent-${Date.now()}`,
+      role: 'assistant' as const,
+      content: message,
+      timestamp: new Date(),
+      agentType: 'coordination' as const,
+      agentData: agentData // Additional context about the agent conversation
+    };
+    
+    setAgentMessages(prev => [...prev, agentMessage]);
+    console.log('Agent System Message:', message);
+  }, []);
+
+  const handleChatAgentActivity = useCallback((activity: string, details?: any) => {
+    // This will be called from the chat when agent activity happens
+    addAgentLog(activity);
+    
+    if (details?.reasoning) {
+      addAgentLog(`💭 Agent reasoning: ${details.reasoning}`);
+    }
+    if (details?.assignedPerson) {
+      addAgentLog(`👤 Task assigned to: ${details.assignedPerson}`);
+    }
+    if (details?.taskTitle) {
+      addAgentLog(`📋 Task: ${details.taskTitle}`);
+    }
+  }, [addAgentLog]);
+
+  const toggleAgentPanel = useCallback(() => {
+    setIsAgentPanelHidden(prev => !prev);
+  }, []);
+
+  // Initialize agent logging on mount
+  React.useEffect(() => {
+    addAgentLog('🚀 Initializing Multi-Agent Family Coordination System...');
+    addAgentLog('✅ Real-time agent conversation logging enabled');
+    addAgentLog('📊 Ready to capture family coordination activities');
+  }, [addAgentLog]);
 
   const filteredEvents = useMemo(() => {
     return events.filter(event => selectedMemberIds.includes(event.ownerId));
@@ -110,6 +174,8 @@ const App: React.FC = () => {
         onEventCreated={handleAddEvent}
         isCollapsed={isSidebarCollapsed}
         onToggleSidebar={toggleSidebar}
+        agentMessages={agentMessages}
+        onAgentActivity={handleChatAgentActivity}
       />
       {!isSidebarCollapsed && (
         <div
@@ -133,6 +199,7 @@ const App: React.FC = () => {
             onViewChange={setViewMode}
             animationDirection={animationDirection}
             onOpenCalendarSync={() => setIsCalendarSyncOpen(true)}
+            onAddEvent={() => setIsAddEventModalOpen(true)}
             isSidebarCollapsed={isSidebarCollapsed}
             onToggleSidebar={toggleSidebar}
           />
@@ -161,6 +228,8 @@ const App: React.FC = () => {
             selection={selectedEvent}
             owner={FAMILY_MEMBERS.find(fm => fm.id === selectedEvent.event.ownerId)!}
             onClose={() => setSelectedEvent(null)}
+            onEventUpdate={handleUpdateEvent}
+            onEventDelete={handleDeleteEvent}
             containerRef={mainContentRef}
           />
         )}
@@ -171,9 +240,22 @@ const App: React.FC = () => {
         onClose={() => setIsCalendarSyncOpen(false)}
         onEventsImported={handleImportEvents}
       />
+
+      <AddEventModal
+        isOpen={isAddEventModalOpen}
+        onClose={() => setIsAddEventModalOpen(false)}
+        onAddEvent={handleAddEvent}
+        initialDate={currentDate}
+      />
       
       {/* Agent Test Panel */}
-      <AgentTestPanel />
+      <AgentTestPanel 
+        onChatMessage={handleAgentChatMessage}
+        onCreateEvent={handleAddEvent}
+        isHidden={isAgentPanelHidden}
+        onToggleVisibility={toggleAgentPanel}
+        externalLogs={agentLogs}
+      />
       </div>
     </UserProvider>
   );

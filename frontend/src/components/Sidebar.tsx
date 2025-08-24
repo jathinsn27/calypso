@@ -15,6 +15,8 @@ interface SidebarProps {
   onEventCreated: (event: CalendarEvent) => void;
   isCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  agentMessages?: any[];
+  onAgentActivity?: (activity: string, details?: any) => void;
 }
 
 const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMemberIds' | 'onMemberToggle' | 'isCollapsed' | 'onToggleSidebar'>> = ({ 
@@ -88,22 +90,85 @@ const AvatarPanel: React.FC<Pick<SidebarProps, 'familyMembers' | 'selectedMember
   );
 };
 
-const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyMembers' | 'onEventCreated' | 'onToggleSidebar'>> = ({ 
+interface AgentMessage {
+  id: string;
+  from: string;
+  to: string;
+  content: string;
+  timestamp: Date;
+  type: 'decision' | 'notification' | 'coordination' | 'task_assignment';
+  conversationId?: string;
+}
+
+const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyMembers' | 'onEventCreated' | 'onToggleSidebar' | 'onAgentActivity'> & {
+  agentMessages?: AgentMessage[];
+  onAgentMessageAdd?: (callback: (message: AgentMessage) => void) => void;
+}> = ({ 
   events, 
   currentDate, 
   familyMembers, 
   onEventCreated,
-  onToggleSidebar
+  onToggleSidebar,
+  agentMessages = [],
+  onAgentMessageAdd,
+  onAgentActivity
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isChecklistPanelOpen, setIsChecklistPanelOpen] = useState(false);
+  const [showAgentConversations, setShowAgentConversations] = useState(true);
   const chatEndRef = useRef<HTMLDivElement>(null);
+
+  // Integrate agent messages from App component
+  useEffect(() => {
+    if (agentMessages && agentMessages.length > 0 && showAgentConversations) {
+      const latestAgentMessage = agentMessages[agentMessages.length - 1];
+      const messageExists = messages.some(msg => msg.id === latestAgentMessage.id);
+      
+      if (!messageExists) {
+        setMessages(prev => [...prev, latestAgentMessage]);
+      }
+    }
+  }, [agentMessages, showAgentConversations, messages]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, agentMessages]);
+
+  // Register callback for receiving agent messages
+  useEffect(() => {
+    if (onAgentMessageAdd) {
+      const addAgentMessage = (agentMessage: AgentMessage) => {
+        if (showAgentConversations) {
+          const formattedMessage: ChatMessage = {
+            id: `agent-${agentMessage.id}`,
+            role: 'assistant',
+            content: `🤖 **${agentMessage.from}** → **${agentMessage.to}**\n\n${agentMessage.content}`,
+            timestamp: agentMessage.timestamp,
+            agentType: agentMessage.type
+          };
+          setMessages(prev => [...prev, formattedMessage]);
+        }
+      };
+      
+      onAgentMessageAdd(addAgentMessage);
+    }
+  }, [onAgentMessageAdd, showAgentConversations]);
+
+  const detectSchedulingRequest = (prompt: string): boolean => {
+    const schedulingKeywords = [
+      'schedule', 'plan', 'book', 'arrange', 'set up', 'organize',
+      'meeting', 'appointment', 'event', 'activity', 'session',
+      'tomorrow', 'today', 'next week', 'friday', 'saturday', 'sunday',
+      'monday', 'tuesday', 'wednesday', 'thursday',
+      'at', 'pm', 'am', 'o\'clock', 'time'
+    ];
+    
+    return schedulingKeywords.some(keyword => 
+      prompt.toLowerCase().includes(keyword.toLowerCase())
+    );
+  };
 
   const handleAgentSubmit = useCallback(async (userPrompt: string) => {
     if (!userPrompt.trim()) return;
@@ -118,6 +183,12 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
     setIsLoading(true);
     setPrompt('');
 
+    // Log agent activity start
+    if (onAgentActivity) {
+      onAgentActivity(`🎯 Processing request: "${userPrompt}"`);
+      onAgentActivity(`🔍 Analyzing family availability and preferences...`);
+    }
+
     try {
       const allCalendars = familyMembers.map(member => ({
         owner: member.name,
@@ -126,17 +197,38 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
           .map(e => ({ title: e.title, start: e.start.toISOString(), end: e.end.toISOString() })),
       }));
 
+      const isSchedulingRequest = detectSchedulingRequest(userPrompt);
+      
+      if (onAgentActivity) {
+        onAgentActivity(`📊 Consulting ${familyMembers.length} family agents...`);
+        if (isSchedulingRequest) {
+          onAgentActivity(`📅 Scheduling request detected - checking calendars...`);
+        }
+      }
+
       const result = await assignTask(userPrompt, allCalendars, currentDate);
+      
+      // Log the agent decision process
+      if (onAgentActivity) {
+        onAgentActivity(`🤖 Agent orchestrator decision complete`, result);
+      }
+      
+      // Enhanced response for scheduling requests
+      let responseContent = result.reasoning;
+      if (isSchedulingRequest && result.assignedPerson && result.startTime && result.endTime) {
+        responseContent += `\n\n📅 **Calendar Event Created:**\n• ${result.taskTitle}\n• ${result.assignedPerson}\n• ${new Date(result.startTime).toLocaleString()} - ${new Date(result.endTime).toLocaleString()}`;
+      }
       
       const assistantMessage: ChatMessage = { 
         id: `msg-${Date.now()}-ai`, 
         role: 'assistant', 
-        content: result.reasoning,
+        content: responseContent,
         result: result,
         timestamp: new Date()
       };
       setMessages(prev => [...prev, assistantMessage]);
 
+      // Create calendar event for scheduling requests
       if (result.assignedPerson && result.startTime && result.endTime && result.taskTitle) {
         const assignee = FAMILY_MEMBERS.find(fm => fm.name === result.assignedPerson);
         if (assignee) {
@@ -149,6 +241,25 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             participants: [assignee]
           };
           onEventCreated(newEvent);
+          
+          // Log calendar event creation
+          if (onAgentActivity) {
+            onAgentActivity(`📅 Calendar event created: "${result.taskTitle}" for ${result.assignedPerson}`);
+            onAgentActivity(`⏰ Scheduled: ${new Date(result.startTime).toLocaleString()}`);
+          }
+          
+          // Show success notification for scheduling
+          if (isSchedulingRequest) {
+            const scheduleConfirmation: ChatMessage = {
+              id: `msg-${Date.now()}-confirm`,
+              role: 'assistant',
+              content: `✅ Event scheduled successfully! Check the calendar to see "${result.taskTitle}" for ${result.assignedPerson}.`,
+              timestamp: new Date()
+            };
+            setTimeout(() => {
+              setMessages(prev => [...prev, scheduleConfirmation]);
+            }, 500);
+          }
         }
       }
     } catch (error) {
@@ -180,6 +291,15 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
           </h2>
           <div className="flex items-center gap-1">
             <button
+              onClick={() => setShowAgentConversations(!showAgentConversations)}
+              className={`p-2 transition-colors rounded-lg hover:bg-gray-100/60 ${
+                showAgentConversations ? 'text-blue-600' : 'text-gray-500 hover:text-gray-900'
+              }`}
+              title={showAgentConversations ? "Hide Agent Conversations" : "Show Agent Conversations"}
+            >
+              🤖
+            </button>
+            <button
               onClick={() => setIsChecklistPanelOpen(true)}
               className="p-2 text-gray-500 hover:text-gray-900 transition-colors rounded-lg hover:bg-gray-100/60"
               title="Generate Checklist"
@@ -204,13 +324,22 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
             <div className="text-2xl mb-4">👨‍👩‍👧‍👦</div>
             <p className="font-semibold text-base-precise text-gray-900 mb-3 leading-none">Hi Johnson Family!</p>
             <p className="text-sm-precise text-gray-600 mb-4">I'm here to help coordinate your family activities. Try asking:</p>
-            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
+            <div 
+              className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer"
+              onClick={() => setPrompt("Who can pick up Alex from soccer practice?")}
+            >
               <p className="text-sm-precise text-gray-700 italic">"Who can pick up Alex from soccer practice?"</p>
             </div>
-            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
-              <p className="text-sm-precise text-gray-700 italic">"Plan our family movie night"</p>
+            <div 
+              className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer"
+              onClick={() => setPrompt("Schedule family movie night for Friday at 7 PM")}
+            >
+              <p className="text-sm-precise text-gray-700 italic">"Schedule family movie night for Friday at 7 PM"</p>
             </div>
-            <div className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer">
+            <div 
+              className="text-left bg-white p-3 rounded-lg border border-gray-200/40 hover:border-gray-200 transition-colors cursor-pointer"
+              onClick={() => setPrompt("What's everyone doing this weekend?")}
+            >
               <p className="text-sm-precise text-gray-700 italic">"What's everyone doing this weekend?"</p>
             </div>
           </div>
@@ -218,16 +347,82 @@ const ChatPanel: React.FC<Pick<SidebarProps, 'events' | 'currentDate' | 'familyM
         {messages.map(msg => (
           <div key={msg.id} className={`flex items-start gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'assistant' && (
-              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center flex-shrink-0 border border-gray-200/40">
-                <SparklesIcon className="w-5 h-5 text-gray-900" />
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 border ${
+                msg.agentType 
+                  ? 'bg-blue-50 border-blue-200' 
+                  : 'bg-white border-gray-200/40'
+              }`}>
+                {msg.agentType ? (
+                  <span className="text-sm">🤖</span>
+                ) : (
+                  <SparklesIcon className="w-5 h-5 text-gray-900" />
+                )}
               </div>
             )}
             <div className={`max-w-xs p-3 rounded-2xl ${
               msg.role === 'user' 
                 ? 'bg-gray-900 text-white rounded-br-none' 
-                : 'bg-white text-gray-700 rounded-bl-none border border-gray-200/40'
+                : msg.agentType
+                  ? 'bg-blue-50 text-blue-900 rounded-bl-none border border-blue-200'
+                  : 'bg-white text-gray-700 rounded-bl-none border border-gray-200/40'
             }`}>
               <p className="whitespace-pre-wrap text-sm-precise">{msg.content}</p>
+              {msg.agentType && (
+                <div className="mt-2 pt-2 border-t border-blue-200 text-xs">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className={`inline-block px-2 py-1 rounded-full text-xs font-medium ${
+                      msg.agentType === 'task_assignment' ? 'bg-green-100 text-green-800' :
+                      msg.agentType === 'decision' ? 'bg-yellow-100 text-yellow-800' :
+                      msg.agentType === 'coordination' ? 'bg-blue-100 text-blue-800' :
+                      'bg-gray-100 text-gray-800'
+                    }`}>
+                      {msg.agentType.replace('_', ' ')}
+                    </span>
+                    {msg.agentData?.conversation && (
+                      <span className="text-gray-500">
+                        {msg.agentData.conversation.participants.length} family members involved
+                      </span>
+                    )}
+                  </div>
+                  {msg.agentData?.conversation && (
+                    <div className="bg-gray-50 p-2 rounded text-xs">
+                      <div className="font-medium mb-2 flex items-center gap-1">
+                        👨‍👩‍👧‍👦 Family Coordination
+                      </div>
+                      <div className="text-gray-600 mb-2">
+                        <strong>Task:</strong> {msg.agentData.conversation.topic}
+                      </div>
+                      {msg.agentData.conversation.outcome && (
+                        <div className="text-green-700 bg-green-50 p-1 rounded mb-2">
+                          <strong>✅ Result:</strong> {msg.agentData.conversation.outcome}
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <div className="text-gray-500 text-xs font-medium">Agent Conversation ({msg.agentData.conversation.messages.length} exchanges):</div>
+                        {msg.agentData.conversation.messages.slice(0, 3).map((agentMsg: any, idx: number) => (
+                          <div key={idx} className="flex items-start gap-1 text-xs">
+                            <div className="flex-shrink-0 w-4 h-4 rounded-full bg-gray-300 flex items-center justify-center text-xs">
+                              {agentMsg.from === 'Sarah (Mom)' ? '👩' : 
+                               agentMsg.from === 'Mike (Dad)' ? '👨' :
+                               agentMsg.from === 'Emma' ? '👧' :
+                               agentMsg.from === 'Alex' ? '🧒' : '🤖'}
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-medium">{agentMsg.from}:</div>
+                              <div className="text-gray-600">{agentMsg.content.substring(0, 80)}...</div>
+                            </div>
+                          </div>
+                        ))}
+                        {msg.agentData.conversation.messages.length > 3 && (
+                          <div className="text-gray-400 text-xs pl-5">
+                            ... and {msg.agentData.conversation.messages.length - 3} more exchanges
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {msg.result?.assignedPerson && msg.result.startTime && msg.result.endTime && (
                 <div className="mt-2 pt-2 border-t border-gray-200/40 text-xs space-y-0.5 text-gray-500">
                   <p><strong>Task:</strong> {msg.result.taskTitle}</p>
@@ -298,7 +493,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
   currentDate,
   onEventCreated,
   isCollapsed,
-  onToggleSidebar
+  onToggleSidebar,
+  agentMessages = [],
+  onAgentActivity
 }) => {
   return (
     <aside 
@@ -323,6 +520,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
            familyMembers={familyMembers}
            onEventCreated={onEventCreated}
            onToggleSidebar={onToggleSidebar}
+           agentMessages={agentMessages}
+           onAgentActivity={onAgentActivity}
         />
       </div>
     </aside>

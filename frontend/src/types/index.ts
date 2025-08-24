@@ -46,6 +46,7 @@ export interface ChatMessage {
   content: string;
   result?: AgentResponse;
   timestamp?: Date;
+  agentType?: 'decision' | 'notification' | 'coordination' | 'task_assignment';
 }
 
 // New types for backend integration
